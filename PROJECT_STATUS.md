@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-28, for version 0.1.0. Created and led by Kareem, see [AUTHORS.md](AUTHORS.md).
+Last updated: 2026-12-29, for version 0.1.0. Created and led by Kareem, see [AUTHORS.md](AUTHORS.md).
 
 ## Done
 
@@ -14,11 +14,18 @@ Last updated: 2026-12-28, for version 0.1.0. Created and led by Kareem, see [AUT
 
 ## Tested
 
-| System | Result |
-|---|---|
-| Windows 11, Python 3.14 | Full test suite passes, and the built package was installed and used |
-| Linux, macOS, Windows Server | Waiting for the first CI run |
-| Windows 10, Linux on Arm | Not tested |
+| System | Python | Result |
+|---|---|---|
+| Ubuntu 26.04, x86-64 | 3.11, 3.12, 3.13, 3.14 | Full test suite passes in CI |
+| Windows Server 2025 | 3.11, 3.14 | Full test suite passes in CI |
+| macOS 26, Apple Silicon | 3.11, 3.14 | Full test suite passes in CI |
+| macOS 15, Intel | 3.13 | Full test suite passes in CI |
+| Windows 11 | 3.14 | Full test suite passes, run by hand |
+| Windows 10, Linux on Arm | | Not tested |
+
+CI also installs the built package in a clean environment on Linux, Windows and macOS and uses it.
+Each run skips three tests that only apply to other systems. Line coverage is reported by CI and
+understates the command line, which most tests start as a separate program.
 
 The Docker integration is tested with a stand-in for the Docker client, not with a real one.
 

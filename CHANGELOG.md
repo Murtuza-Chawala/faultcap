@@ -3,7 +3,7 @@
 This project follows [Semantic Versioning](https://semver.org). Before 1.0, minor versions may contain
 breaking changes, which are listed here.
 
-## 0.1.0 - 2026-12-28
+## 0.1.0 - 2026-12-29
 
 First public release.
 

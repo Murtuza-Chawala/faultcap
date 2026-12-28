@@ -154,7 +154,8 @@ explains the setup, which takes about five minutes. Please report missed secrets
 
 Faultcap was founded and created by **Kareem** ([@wolf32b](https://github.com/wolf32b)), who conceived
 the original idea, sets the product direction, makes the key architecture decisions and leads
-development. Version 0.1.0 was written with Claude Code, an AI coding assistant, to that specification.
+development. Version 0.1.0 was written with Claude Code, an AI coding assistant, from Kareem's
+specification.
 [AUTHORS.md](AUTHORS.md) has the details and credits.
 
 ## License
