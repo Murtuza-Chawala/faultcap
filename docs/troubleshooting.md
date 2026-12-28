@@ -31,6 +31,10 @@ open an issue.
 `faultcap inspect` counts the replacements per rule. Turn off the responsible one in `faultcap.toml`,
 then check the new report with extra care.
 
+**No report was written, exit code 7.**
+The final scan found a secret that redaction should have removed. That is a bug in Faultcap. Please
+report it with a made-up value in place of the secret.
+
 **The report ends too early.**
 If the command left a background process running, Faultcap waits two seconds for remaining output and
 then says so in the report.

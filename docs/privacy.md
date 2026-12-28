@@ -32,13 +32,14 @@ In this order, from the output, arguments, note, branch name and listed values:
 1. **Terminal sequences and invisible characters**, which could hide a secret from the next steps.
 2. **Known values.** The value of every variable whose name looks sensitive (`…_TOKEN`, `…PASSWORD…`,
    `…_KEY`, `DSN` and so on), from the environment and from `.env` files in the project root and the
-   current directory. Also their URL-encoded, Base64, JSON and Python forms. Values shorter than six
+   current directory. Also their URL-encoded, HTML, Base64, JSON and Python forms. Values shorter than six
    characters are skipped, because they would match ordinary text.
 3. **Your own rules.**
 4. **Known shapes**: private keys, JSON Web Tokens, webhook addresses, and tokens of AWS, GitHub,
    GitLab, Slack, Google, Stripe, OpenAI, Anthropic, Hugging Face, npm, PyPI, SendGrid and DigitalOcean.
-5. **Known places**: `Authorization` and `Cookie` headers, credentials in URLs, and values assigned to
-   names such as `password`, `secret`, `token` or `api_key`.
+5. **Known places**: `Authorization` and `Cookie` headers, credentials and signatures in URLs, and
+   values assigned to names such as `password`, `secret`, `token` or `api_key`, including those in
+   YAML blocks, XML elements and name and value pairs.
 6. **Email addresses.**
 7. **Personal paths and names.** The project, temporary and home directories become `<project>`,
    `<tmp>` and `~`. Other accounts' home directories, your user name and host name become `<user>` and
@@ -47,7 +48,7 @@ In this order, from the output, arguments, note, branch name and listed values:
 Each secret becomes a placeholder such as `<redacted:github-token#1>`. Equal secrets get the same
 number, so a reader can see that a value was reused. The number reveals nothing about the value.
 
-The finished report is then searched again for known values and known shapes. If anything is found,
+The finished report is then searched again for known values, custom rules and known shapes. If anything is found,
 Faultcap stops with exit code 7 and writes nothing.
 
 When output is too long, Faultcap drops whole lines from the middle. A line is never cut, because

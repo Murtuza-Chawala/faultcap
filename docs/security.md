@@ -15,6 +15,8 @@ A `.fcap` file is untrusted input. `inspect`, `verify` and `export` never run an
 | Broken-out Markdown | Exported text is escaped or fenced, so a report cannot add links, images or mentions |
 | Misleading commands | `replay` shows the exact command and directory, and runs only after you agree. Without a terminal it refuses, unless you pass `--yes` |
 | Leaving the project | A working directory outside your checkout is refused |
+| Contacting a server | A program path from the report is looked at only if it lies inside your checkout. On Windows, merely checking whether `\\server\share\x.exe` exists would send your credentials to that server |
+| Slow or huge values | Text lengths, list lengths and numbers are limited by the schema |
 
 `verify` looks up program names from the report on your `PATH`. It starts only known interpreters
 (`python`, `node`, `npm`, `docker`) found there, and only to ask for their version. It never starts a
