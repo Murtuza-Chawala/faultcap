@@ -1,0 +1,629 @@
+{
+  "$defs": {
+    "CommandInfo": {
+      "properties": {
+        "argv": {
+          "items": {
+            "maxLength": 8192,
+            "type": "string"
+          },
+          "maxItems": 2000,
+          "minItems": 1,
+          "title": "Argv",
+          "type": "array"
+        },
+        "duration_ms": {
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "exit_code": {
+          "title": "Exit Code",
+          "type": "integer"
+        },
+        "signal": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Signal"
+        },
+        "stderr": {
+          "$ref": "#/$defs/StreamInfo"
+        },
+        "stdout": {
+          "$ref": "#/$defs/StreamInfo"
+        },
+        "timed_out": {
+          "default": false,
+          "title": "Timed Out",
+          "type": "boolean"
+        },
+        "working_directory": {
+          "description": "Relative to the project root",
+          "maxLength": 8192,
+          "title": "Working Directory",
+          "type": "string"
+        }
+      },
+      "required": [
+        "argv",
+        "working_directory",
+        "exit_code",
+        "duration_ms",
+        "stdout",
+        "stderr"
+      ],
+      "title": "CommandInfo",
+      "type": "object"
+    },
+    "Dependency": {
+      "properties": {
+        "direct": {
+          "description": "Declared by the project, not only pulled in by another",
+          "title": "Direct",
+          "type": "boolean"
+        },
+        "ecosystem": {
+          "maxLength": 512,
+          "title": "Ecosystem",
+          "type": "string"
+        },
+        "name": {
+          "maxLength": 512,
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None when declared but not installed",
+          "title": "Version"
+        }
+      },
+      "required": [
+        "ecosystem",
+        "name",
+        "version",
+        "direct"
+      ],
+      "title": "Dependency",
+      "type": "object"
+    },
+    "EnvVar": {
+      "properties": {
+        "name": {
+          "maxLength": 512,
+          "title": "Name",
+          "type": "string"
+        },
+        "present": {
+          "title": "Present",
+          "type": "boolean"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "maxLength": 8192,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only when the variable is listed in environment.include_values",
+          "title": "Value"
+        }
+      },
+      "required": [
+        "name",
+        "present"
+      ],
+      "title": "EnvVar",
+      "type": "object"
+    },
+    "FileDigest": {
+      "properties": {
+        "path": {
+          "description": "Path relative to the project root, with forward slashes",
+          "maxLength": 512,
+          "title": "Path",
+          "type": "string"
+        },
+        "sha256": {
+          "description": "Digest of the content with line endings normalised to LF",
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ],
+      "title": "FileDigest",
+      "type": "object"
+    },
+    "Fingerprint": {
+      "description": "What makes two failures the same failure.",
+      "properties": {
+        "digest": {
+          "pattern": "^[0-9a-f]{16}$",
+          "title": "Digest",
+          "type": "string"
+        },
+        "error_type": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Type"
+        },
+        "exit_code": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Exit Code"
+        },
+        "kind": {
+          "description": "pytest, python, node or generic",
+          "maxLength": 512,
+          "title": "Kind",
+          "type": "string"
+        },
+        "location": {
+          "default": [],
+          "items": {
+            "maxLength": 8192,
+            "type": "string"
+          },
+          "maxItems": 200,
+          "title": "Location",
+          "type": "array"
+        },
+        "message": {
+          "default": "",
+          "maxLength": 8192,
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "digest"
+      ],
+      "title": "Fingerprint",
+      "type": "object"
+    },
+    "GitInfo": {
+      "properties": {
+        "branch": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Branch"
+        },
+        "commit": {
+          "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
+          "title": "Commit",
+          "type": "string"
+        },
+        "modified_files": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Modified Files",
+          "type": "integer"
+        },
+        "untracked_files": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Untracked Files",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "commit"
+      ],
+      "title": "GitInfo",
+      "type": "object"
+    },
+    "OsInfo": {
+      "properties": {
+        "architecture": {
+          "description": "Normalised: x86_64, arm64, ...",
+          "maxLength": 512,
+          "title": "Architecture",
+          "type": "string"
+        },
+        "container": {
+          "default": false,
+          "title": "Container",
+          "type": "boolean"
+        },
+        "family": {
+          "description": "windows, linux, macos or another lower-case name",
+          "maxLength": 512,
+          "title": "Family",
+          "type": "string"
+        },
+        "libc": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Libc"
+        },
+        "name": {
+          "description": "Display name, such as 'Windows 11' or 'Ubuntu 24.04'",
+          "maxLength": 512,
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "maxLength": 512,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "family",
+        "name",
+        "version",
+        "architecture"
+      ],
+      "title": "OsInfo",
+      "type": "object"
+    },
+    "PrivacyInfo": {
+      "properties": {
+        "custom_rules": {
+          "default": [],
+          "items": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "title": "Custom Rules",
+          "type": "array"
+        },
+        "disabled_rules": {
+          "default": [],
+          "items": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "title": "Disabled Rules",
+          "type": "array"
+        },
+        "environment_values_included": {
+          "default": [],
+          "items": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "title": "Environment Values Included",
+          "type": "array"
+        },
+        "git_included": {
+          "default": false,
+          "title": "Git Included",
+          "type": "boolean"
+        },
+        "guarded_values": {
+          "default": 0,
+          "description": "Local secret values searched for. The values are never stored",
+          "minimum": 0,
+          "title": "Guarded Values",
+          "type": "integer"
+        },
+        "redactions": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "default": {},
+          "description": "Occurrences replaced, per rule",
+          "propertyNames": {
+            "maxLength": 512
+          },
+          "title": "Redactions",
+          "type": "object"
+        }
+      },
+      "title": "PrivacyInfo",
+      "type": "object"
+    },
+    "Runtime": {
+      "properties": {
+        "detail": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Detail"
+        },
+        "name": {
+          "description": "python, node, npm, docker, ...",
+          "maxLength": 512,
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "anyOf": [
+            {
+              "maxLength": 512,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None when the runtime was not found",
+          "title": "Version"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "Runtime",
+      "type": "object"
+    },
+    "Step": {
+      "description": "One reproduction step, optionally with something to run, set or expect.",
+      "properties": {
+        "code": {
+          "anyOf": [
+            {
+              "maxLength": 8192,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Code"
+        },
+        "text": {
+          "maxLength": 8192,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text"
+      ],
+      "title": "Step",
+      "type": "object"
+    },
+    "StreamInfo": {
+      "properties": {
+        "total_bytes": {
+          "minimum": 0,
+          "title": "Total Bytes",
+          "type": "integer"
+        },
+        "truncated": {
+          "default": false,
+          "title": "Truncated",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "total_bytes"
+      ],
+      "title": "StreamInfo",
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "collection_notes": {
+      "default": [],
+      "items": {
+        "maxLength": 8192,
+        "type": "string"
+      },
+      "maxItems": 100,
+      "title": "Collection Notes",
+      "type": "array"
+    },
+    "command": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CommandInfo"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "dependencies": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Dependency"
+      },
+      "maxItems": 5000,
+      "title": "Dependencies",
+      "type": "array"
+    },
+    "ecosystems": {
+      "default": [],
+      "items": {
+        "maxLength": 512,
+        "type": "string"
+      },
+      "maxItems": 50,
+      "title": "Ecosystems",
+      "type": "array"
+    },
+    "environment": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/EnvVar"
+      },
+      "maxItems": 500,
+      "title": "Environment",
+      "type": "array"
+    },
+    "faultcap_version": {
+      "maxLength": 512,
+      "title": "Faultcap Version",
+      "type": "string"
+    },
+    "files": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/FileDigest"
+      },
+      "maxItems": 200,
+      "title": "Files",
+      "type": "array"
+    },
+    "fingerprint": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Fingerprint"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "git": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/GitInfo"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "id": {
+      "pattern": "^[0-9a-f]{32}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "run",
+        "capture"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "note": {
+      "anyOf": [
+        {
+          "maxLength": 8192,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Note"
+    },
+    "os": {
+      "$ref": "#/$defs/OsInfo"
+    },
+    "privacy": {
+      "$ref": "#/$defs/PrivacyInfo",
+      "default": {
+        "custom_rules": [],
+        "disabled_rules": [],
+        "environment_values_included": [],
+        "git_included": false,
+        "guarded_values": 0,
+        "redactions": {}
+      }
+    },
+    "reproduction": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Step"
+      },
+      "maxItems": 50,
+      "title": "Reproduction",
+      "type": "array"
+    },
+    "runtimes": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Runtime"
+      },
+      "maxItems": 50,
+      "title": "Runtimes",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": 1,
+      "default": 1,
+      "title": "Schema Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "id",
+    "created_at",
+    "faultcap_version",
+    "kind",
+    "os"
+  ],
+  "title": "Faultcap report",
+  "type": "object"
+}

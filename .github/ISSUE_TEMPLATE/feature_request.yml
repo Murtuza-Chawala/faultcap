@@ -1,0 +1,20 @@
+name: Feature request
+description: Describe a problem that Faultcap could solve
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation matters more than the solution. A real failure you had to report is ideal.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Faultcap to do?
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Does this record anything new?
+      description: If so, could it contain personal or secret data?
