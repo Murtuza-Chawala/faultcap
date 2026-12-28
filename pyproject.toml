@@ -1,0 +1,91 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[project]
+name = "faultcap"
+dynamic = ["version"]
+description = "Turn any failing command into a portable, privacy-safe report, and find out why it does or doesn't reproduce somewhere else."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Faultcap contributors" }]
+keywords = ["bug-report", "cli", "debugging", "developer-tools", "diagnostics", "privacy", "reproducibility"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: MacOS",
+  "Operating System :: Microsoft :: Windows",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Software Development :: Bug Tracking",
+  "Topic :: Software Development :: Debuggers",
+  "Typing :: Typed",
+]
+dependencies = [
+  "pydantic>=2.9",
+  "rich>=13.7",
+  "typer>=0.15",
+]
+
+[project.scripts]
+faultcap = "faultcap.cli.app:main"
+
+[dependency-groups]
+dev = [
+  "build>=1.2",
+  "mypy>=1.13",
+  "pytest>=8.3",
+  "pytest-cov>=5",
+  "pytest-xdist>=3.6",
+  "ruff>=0.8",
+]
+
+[tool.hatch.version]
+path = "src/faultcap/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/faultcap"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "docs/*.md", "docs/schema", "LICENSE", "README.md", "CHANGELOG.md", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config"
+xfail_strict = true
+
+[tool.coverage.run]
+source = ["faultcap"]
+branch = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["A", "B", "C4", "E", "F", "I", "N", "PTH", "RET", "RUF", "S", "SIM", "T20", "UP", "W"]
+ignore = [
+  "SIM905", # a split string is easier to read than a long list of words
+  "S404", # subprocess is the point of this tool; call sites are reviewed via S602/S603
+  "S603", # every call uses an argument list with shell=False
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["E501", "S101", "S105", "S106", "S108", "S607"]
+"scripts/**" = ["T20", "S607"]
+"examples/**" = ["T20", "INP"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["typer.Argument", "typer.Option"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+warn_unreachable = true
