@@ -1,0 +1,44 @@
+# Security model
+
+To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+
+## Opening a report from someone else
+
+A `.fcap` file is untrusted input. `inspect`, `verify` and `export` never run anything from it.
+
+| Threat | Protection |
+|---|---|
+| Path traversal, links, overwriting files | Nothing is extracted. The archive is read in memory, and any member that is not one of five known names, or not a regular file, causes a refusal |
+| Decompression bombs | At most 16 MB for the file and 8 MB for each member. Bytes are counted while decompressing, so false sizes in the header do not help |
+| Malformed or damaged files | Size, format version, checksums, text encoding and the full schema are checked before anything is shown. The tests include 3,000 randomly damaged files |
+| Terminal escape sequences | Control, invisible and direction-changing characters are removed from every string on reading |
+| Broken-out Markdown | Exported text is escaped or fenced, so a report cannot add links, images or mentions |
+| Misleading commands | `replay` shows the exact command and directory, and runs only after you agree. Without a terminal it refuses, unless you pass `--yes` |
+| Leaving the project | A working directory outside your checkout is refused |
+
+`verify` looks up program names from the report on your `PATH`. It starts only known interpreters
+(`python`, `node`, `npm`, `docker`) found there, and only to ask for their version. It never starts a
+path given by the report.
+
+**The checksums detect damage, not forgery.** Anyone can create a valid capsule with any content.
+Reports are not signed, so trust one as much as you trust the person who sent it.
+
+**`replay` runs a real command with your permissions.** There is no sandbox. Read the command. If you
+do not trust the sender, use a disposable machine or container.
+
+## Creating a report
+
+- Commands start from an argument list, never through a shell. On Windows, batch files such as
+  `npm.cmd` are interpreted by `cmd.exe`, so arguments with characters that it would interpret are
+  refused.
+- Program names are looked up on `PATH` only. A `git.exe` planted in the current directory is ignored.
+- Git runs with file system monitors and hooks switched off, because a repository's configuration can
+  name programs to run.
+- The Python probe ignores the current directory and `PYTHON*` variables.
+- Report files are readable only by you on Linux and macOS, and existing files are never replaced
+  without `--force`.
+
+## Outside the model
+
+Faultcap does not protect against a hostile program you choose to run, a compromised computer, or
+someone who can already change your environment, `PATH` or `faultcap.toml`.

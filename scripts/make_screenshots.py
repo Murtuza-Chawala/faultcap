@@ -1,10 +1,10 @@
-"""Create the terminal screenshots in assets/ by running the real program.
+"""Create terminal screenshots in build/screenshots/ by running the real program.
 
 Usage: python scripts/make_screenshots.py WORK_DIRECTORY
 
 Nothing is mocked. The demo project is copied to WORK_DIRECTORY, which appears in
 the pictures, so choose a path without a personal name. Rich turns the captured
-terminal output into SVG files.
+terminal output into SVG files. The PNG files in assets/ are those, opened in a browser.
 """
 
 from __future__ import annotations
@@ -12,6 +12,7 @@ from __future__ import annotations
 import io
 import os
 import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -74,7 +75,8 @@ def main() -> None:
             )
             console.print(Text.from_ansi(done.stdout.rstrip()))
             console.print()
-        target = ROOT / "assets" / f"{name}.svg"
+        target = ROOT / "build" / "screenshots" / f"{name}.svg"
+        target.parent.mkdir(parents=True, exist_ok=True)
         console.save_svg(str(target), title=title, theme=THEME)
         print("wrote", target.name)
 
@@ -100,7 +102,10 @@ def main() -> None:
         ).stdout  # fmt: skip
         (ROOT / "examples" / "report.md").write_bytes(exported.replace(b"\r\n", b"\n"))
     finally:
-        shutil.rmtree(work, ignore_errors=True)
+        # Git marks its objects read-only, which stops Windows from deleting them.
+        for path in work.rglob("*"):
+            path.chmod(path.stat().st_mode | stat.S_IWRITE)
+        shutil.rmtree(work)
 
 
 if __name__ == "__main__":
