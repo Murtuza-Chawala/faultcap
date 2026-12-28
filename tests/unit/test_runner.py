@@ -52,13 +52,45 @@ def test_timeout_stops_children_too(tmp_path: Path) -> None:
 def test_background_process_does_not_block(tmp_path: Path) -> None:
     code = (
         "import subprocess,sys; print('done', flush=True);"
-        "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(6)']); sys.exit(1)"
+        "subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(15)']); sys.exit(1)"
     )
     started = time.monotonic()
     result = run_code(code, tmp_path)
-    assert time.monotonic() - started < 5.5
+    assert time.monotonic() - started < 12
     assert result.incomplete
     assert "done" in result.stdout
+
+
+class SlowReader(io.RawIOBase):
+    """Accepts output the way a paused pager does."""
+
+    def __init__(self) -> None:
+        self.received = b""
+
+    def writable(self) -> bool:
+        return True
+
+    def write(self, data) -> int:  # type: ignore[no-untyped-def, override]
+        time.sleep(3)
+        self.received += bytes(data)
+        return len(data)
+
+
+def test_a_slow_reader_gets_everything(tmp_path: Path) -> None:
+    """Waiting for our own reader must not look like a background process."""
+    reader = SlowReader()
+    result = run_code("import sys; print('x' * 9000); sys.exit(7)", tmp_path, echo_stdout=reader)
+    assert result.exit_code == 7
+    assert not result.incomplete
+    assert reader.received.strip() == b"x" * 9000
+
+
+def test_a_busy_background_process_does_not_block(tmp_path: Path) -> None:
+    child = "import time\nfor _ in range(150): print('noise', flush=True); time.sleep(0.1)"
+    code = f"import subprocess,sys; subprocess.Popen([sys.executable, '-c', {child!r}])"
+    started = time.monotonic()
+    assert run_code(code, tmp_path, echo_stdout=io.BytesIO()).incomplete
+    assert time.monotonic() - started < 12
 
 
 def test_invalid_utf8(tmp_path: Path) -> None:

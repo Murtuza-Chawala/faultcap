@@ -12,12 +12,14 @@ import re
 from enum import StrEnum
 
 from faultcap.adapters import ADAPTERS
-from faultcap.adapters.base import ParsedFailure
+from faultcap.adapters.base import ParsedFailure, last_lines
 from faultcap.privacy.redactor import without_numbers
 from faultcap.schema import Fingerprint
 
 _VOLATILE: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\b", re.I), "<uuid>"),
+    # In file names, such as npm's 2026-01-02T03_04_05_678Z-debug-0.log
+    (re.compile(r"\b\d{4}-\d\d-\d\dT\d\d_\d\d_\d\d(?:_\d+Z)?"), "<time>"),
     (re.compile(r"\b0x[0-9a-f]+\b", re.I), "<address>"),
     (
         re.compile(
@@ -30,7 +32,6 @@ _VOLATILE: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(pid|process|thread)([ =:#]+)\d+\b", re.I), r"\1\2<id>"),
     (re.compile(r"<tmp>[^\s\"']*"), "<tmp>"),
 )
-_GENERIC_LINES = 5
 
 
 def _stable(text: str) -> str:
@@ -41,9 +42,13 @@ def _stable(text: str) -> str:
 
 
 def _generic(stdout: str, stderr: str) -> ParsedFailure:
-    source = stderr if stderr.strip() else stdout
-    lines = [line for line in source.splitlines() if line.strip()]
-    return ParsedFailure("generic", None, "\n".join(lines[-_GENERIC_LINES:]), [])
+    """The end of both streams. Many tools print the error itself to standard output."""
+    return ParsedFailure(
+        "generic",
+        None,
+        "\n".join(part for part in (last_lines(stdout), last_lines(stderr)) if part),
+        [],
+    )
 
 
 def fingerprint(stdout: str, stderr: str, exit_code: int | None) -> Fingerprint:

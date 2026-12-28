@@ -76,9 +76,9 @@ def test_pytest() -> None:
     assert found.location == ["tests/test_a.py::test_one", "tests/test_a.py::test_two[x y]"]
 
 
-def test_generic_uses_the_end_of_stderr() -> None:
-    found = fingerprint("ignored", "a\nmake: *** [all] Error 2\n", 2)
-    assert (found.kind, found.message) == ("generic", "a\nmake: *** [all] Error 2")
+def test_generic_uses_the_end_of_both_streams() -> None:
+    found = fingerprint("printed\n", "a\nmake: *** [all] Error 2\n", 2)
+    assert (found.kind, found.message) == ("generic", "printed\na\nmake: *** [all] Error 2")
 
 
 @pytest.mark.parametrize(
@@ -115,6 +115,35 @@ def test_compare(stderr: str, code: int, outcome: Outcome) -> None:
     result, explanation = compare(fingerprint("", TRACEBACK, 1), fingerprint("", stderr, code))
     assert result is outcome
     assert explanation
+
+
+LIFECYCLE = "npm error Lifecycle script `build` failed with error:\nnpm error code 2\n"
+LOGGED = 'Traceback (most recent call last):\n  File "<project>/a.py", line 3, in f\nConnectionError: refused\n\n'
+BARE = 'Traceback (most recent call last):\n  File "<project>/a.py", line 3, in f\n    {}\nAssertionError\n'
+CACHE = "Error: cache miss\n    at get (<project>/c.js:1:1)\n\n"
+
+
+@pytest.mark.parametrize(
+    ("left", "right"),
+    [
+        (("a.ts(1,1): error TS1", LIFECYCLE), ("b.ts(9,9): error TS2", LIFECYCLE)),
+        (("", LOGGED + "fatal: config missing"), ("", LOGGED + "fatal: out of disk space")),
+        (("", BARE.format("assert user")), ("", BARE.format("assert disk_free > 0"))),
+        (("", CACHE + NODE), ("", CACHE + NODE.replace("TypeError", "RangeError"))),
+        (("", CACHE + "fatal: a"), ("", CACHE + "fatal: b")),
+    ],
+)
+def test_different_failures_are_never_called_reproduced(
+    left: tuple[str, str], right: tuple[str, str]
+) -> None:
+    assert compare(fingerprint(*left, 1), fingerprint(*right, 1))[0] is not Outcome.REPRODUCED
+    assert compare(fingerprint(*left, 1), fingerprint(*left, 1))[0] is Outcome.REPRODUCED
+
+
+def test_npm_log_names_do_not_matter() -> None:
+    line = "npm error A complete log is in: ~/.npm/_logs/2026-12-28T{}_123Z-debug-0.log"
+    left, right = line.format("10_11_12"), line.format("20_21_22")
+    assert fingerprint("", left, 1).digest == fingerprint("", right, 1).digest
 
 
 def test_silent_failures_are_never_called_reproduced() -> None:

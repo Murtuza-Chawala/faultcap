@@ -11,7 +11,7 @@ from importlib.metadata import Distribution, distributions
 from pathlib import Path
 from typing import Any
 
-from faultcap.adapters.base import Collected, ParsedFailure, Scope, Target
+from faultcap.adapters.base import Collected, ParsedFailure, Scope, Target, last_lines
 from faultcap.collectors.tools import find_tool, query
 from faultcap.schema import Dependency, Runtime
 
@@ -288,16 +288,26 @@ def _parse_traceback(text: str) -> ParsedFailure | None:
     else:
         return None
     frames: list[str] = []
+    source = ""
     lines = body.splitlines()
     for index, line in enumerate(lines):
         if frame := _FRAME.match(line):
             frames.append(_frame_label(frame.group("file"), frame.group("function")))
+            source = lines[index + 1].strip() if index + 1 < len(lines) else ""
         elif frames and line and not line[0].isspace() and (error := _ERROR.match(line)):
             message = [error.group("message") or ""]
+            end = index + 1
             # Messages may span lines; stop at a blank line.
-            for extra in lines[index + 1 : index + 10]:
-                if not extra.strip():
-                    break
-                message.append(extra)
-            return ParsedFailure("python", error.group("type"), "\n".join(message), frames[-50:])
+            while end < len(lines) and lines[end].strip() and len(message) < 10:
+                message.append(lines[end])
+                end += 1
+            if not "".join(message).strip():
+                # A bare "assert x" says nothing else about what failed.
+                message = [source]
+            # Text after the traceback means that it was only logged. What follows
+            # is then the reason why the program stopped.
+            message.append(last_lines("\n".join(lines[end:])))
+            return ParsedFailure(
+                "python", error.group("type"), "\n".join(message).strip(), frames[-50:]
+            )
     return None

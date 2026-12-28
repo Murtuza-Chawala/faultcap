@@ -68,3 +68,8 @@ class Adapter(Protocol):
 
     def parse_failure(self, stdout: str, stderr: str) -> ParsedFailure | None:
         """Recognise this ecosystem's failure output, already redacted."""
+
+
+def last_lines(text: str, count: int = 5) -> str:
+    """The last lines that are not blank, which usually say what went wrong."""
+    return "\n".join([line for line in text.splitlines() if line.strip()][-count:])

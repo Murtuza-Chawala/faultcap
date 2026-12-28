@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
+import time
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -17,6 +19,10 @@ from typer.testing import CliRunner
 from faultcap import __version__
 from faultcap.capsule.archive import pack, read_capsule
 from faultcap.cli.app import app
+from faultcap.core.capture import build_capsule
+from faultcap.core.session import Session
+from faultcap.errors import LeakError
+from faultcap.privacy.redactor import Redactor
 from faultcap.schema import CommandInfo, Report, StreamInfo
 from tests.factories import make_capsule
 
@@ -515,3 +521,55 @@ def test_huge_reports_open_quickly(project: Path, text: str, command: list[str])
 def test_replay_shows_the_whole_command(cli: Cli, project: Path) -> None:
     path = craft(project / "a.fcap", ["python", "-c", "x" * 8000 + " the_end"])
     assert "the_end" in cli("replay", str(path)).stderr
+
+
+class TestLeakScan:
+    """The final scan must stop leaks, but not refuse harmless reports."""
+
+    def test_separate_lines_are_not_joined(self, cli: Cli, project: Path) -> None:
+        text = "fetch failed: https://registry.example.com\nreact@18.2.0 not found"
+        cli("run", "-o", "a", "--", sys.executable, "-c", f"raise SystemExit({text!r})")
+        assert read_capsule(project / "a.fcap").stderr.strip() == text
+
+    def test_custom_rules_do_not_match_digests_or_package_names(
+        self, cli: Cli, project: Path
+    ) -> None:
+        (project / "requirements.txt").write_text("rich\n", encoding="utf-8")
+        (project / "faultcap.toml").write_text(
+            "[[privacy.rules]]\nname = 'digits'\npattern = '[0-9a-f]{8}'\n"
+            "[[privacy.rules]]\nname = 'internal'\npattern = 'ri\\w+'\n",
+            encoding="utf-8",
+        )
+        cli("run", "-o", "a", "--", sys.executable, "-c", "raise SystemExit('id 12345678 rich')")
+        capsule = read_capsule(project / "a.fcap")
+        assert capsule.stderr.strip() == "id <redacted:digits#1> <redacted:internal#1>"
+
+    def test_a_missed_secret_stops_the_report(
+        self, project: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Break the redactor on purpose, to prove that the scan is independent of it."""
+        monkeypatch.setenv("BILLING_TOKEN", "violet-lantern-77")
+        monkeypatch.setattr(Redactor, "redact", lambda self, text: text)
+        with pytest.raises(LeakError, match="known-value"):
+            build_capsule(Session.open(project), log="the value is violet-lantern-77")
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows has no signals to forward")
+def test_ctrl_c_reaches_a_command_with_a_time_limit(project: Path) -> None:
+    """The command runs in its own session then, so the terminal does not interrupt it."""
+    code = (
+        "import pathlib, time\n"
+        "try:\n"
+        "    pathlib.Path('started').touch()\n"
+        "    time.sleep(60)\n"
+        "except KeyboardInterrupt:\n"
+        "    pathlib.Path('cleaned-up').touch()\n"
+    )
+    command = [sys.executable, "-m", "faultcap", "run", "--timeout", "60", "--"]
+    with subprocess.Popen([*command, sys.executable, "-c", code], cwd=project) as process:
+        deadline = time.monotonic() + 30
+        while not (project / "started").exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+        process.send_signal(signal.SIGINT)
+        assert process.wait(20) == 130
+    assert (project / "cleaned-up").exists()

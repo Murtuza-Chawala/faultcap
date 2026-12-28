@@ -142,22 +142,72 @@ def _check_batch(executable: Path, argv: Sequence[str]) -> None:
         )
 
 
-def _copy(source: IO[bytes], buffer: OutputBuffer, echo: BinaryIO | None) -> None:
-    descriptor = source.fileno()
-    while True:
-        try:
-            data = os.read(descriptor, _CHUNK)
-        except OSError:
-            return
-        if not data:
-            return
-        buffer.write(data)
-        if echo is not None:
+class _Copier(threading.Thread):
+    """Copies one stream to a buffer and, as it arrives, to our own output."""
+
+    def __init__(self, source: IO[bytes], buffer: OutputBuffer, echo: BinaryIO | None) -> None:
+        super().__init__(daemon=True)
+        self._source = source
+        self._buffer = buffer
+        # Unbuffered, because a thread stuck inside a buffered write would hold a
+        # lock that Python needs when it exits.
+        self._echo: BinaryIO | None = getattr(echo, "raw", echo)
+        self._write_started: float | None = None
+        self._write_seconds = 0.0
+
+    def seconds_waiting_for_us(self) -> float:
+        """Time spent on whoever reads our output, including a write in progress."""
+        started = self._write_started
+        return self._write_seconds + (time.monotonic() - started if started else 0.0)
+
+    def run(self) -> None:
+        descriptor = self._source.fileno()
+        while True:
             try:
-                echo.write(data)
-                echo.flush()
-            except (OSError, ValueError):
-                echo = None  # the reader went away; keep capturing
+                data = os.read(descriptor, _CHUNK)
+            except OSError:
+                return
+            if not data:
+                return
+            self._buffer.write(data)
+            if self._echo is not None:
+                self._write_started = time.monotonic()
+                self._write(self._echo, data)
+                self._write_seconds += time.monotonic() - self._write_started
+                self._write_started = None
+
+    def _write(self, echo: BinaryIO, data: bytes) -> None:
+        view = memoryview(data)
+        try:
+            while view:
+                written: int | None = echo.write(view)
+                if written is None:  # a non-blocking pipe that is full
+                    time.sleep(0.01)
+                else:
+                    view = view[written:]
+        except (OSError, ValueError):
+            self._echo = None  # the reader went away; keep capturing
+
+
+def _drain(copiers: Sequence[_Copier]) -> bool:
+    """Wait for remaining output. Returns False if something keeps the pipes open.
+
+    Only a background process can keep a pipe open after the command has ended.
+    Time that our own slow reader takes, such as a pager, does not count.
+    """
+    start = time.monotonic()
+    before = [copier.seconds_waiting_for_us() for copier in copiers]
+    while any(copier.is_alive() for copier in copiers):
+        elapsed = time.monotonic() - start
+        if all(
+            not copier.is_alive()
+            or elapsed - (copier.seconds_waiting_for_us() - earlier) > _DRAIN_SECONDS
+            for copier, earlier in zip(copiers, before, strict=True)
+        ):
+            return False
+        for copier in copiers:
+            copier.join(0.05)
+    return True
 
 
 def _kill_tree(process: subprocess.Popen[bytes]) -> None:
@@ -234,15 +284,12 @@ def run_command(
         raise CommandNotRunnableError("The command's output could not be captured.")
 
     buffers = OutputBuffer(limit), OutputBuffer(limit)
-    threads = [
-        threading.Thread(target=_copy, args=(pipe, buffer, echo), daemon=True)
-        for pipe, buffer, echo in (
-            (process.stdout, buffers[0], echo_stdout),
-            (process.stderr, buffers[1], echo_stderr),
-        )
+    copiers = [
+        _Copier(process.stdout, buffers[0], echo_stdout),
+        _Copier(process.stderr, buffers[1], echo_stderr),
     ]
-    for thread in threads:
-        thread.start()
+    for copier in copiers:
+        copier.start()
     timed_out = False
     try:
         if not _wait(process, started + timeout if timeout is not None else None):
@@ -250,18 +297,18 @@ def run_command(
             _kill_tree(process)
             process.wait()
     except KeyboardInterrupt:
-        # The terminal already sent the interrupt to the command as well.
+        # The terminal already interrupted the command, unless it has its own session.
+        if sys.platform != "win32" and timeout is not None:
+            with contextlib.suppress(OSError):
+                os.killpg(process.pid, signal.SIGINT)
         with contextlib.suppress(subprocess.TimeoutExpired):
             process.wait(5)
-        if process.poll() is None:
-            process.kill()
+        if process.poll() is None or timeout is not None:
+            _kill_tree(process)
         raise
     duration = time.monotonic() - started
 
-    deadline = time.monotonic() + _DRAIN_SECONDS
-    for thread in threads:
-        thread.join(max(0.0, deadline - time.monotonic()))
-    incomplete = any(thread.is_alive() for thread in threads)
+    incomplete = not _drain(copiers)
     if not incomplete:
         process.stdout.close()
         process.stderr.close()

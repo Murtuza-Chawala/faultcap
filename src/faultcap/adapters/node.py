@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from faultcap.adapters.base import Collected, ParsedFailure, Target
+from faultcap.adapters.base import Collected, ParsedFailure, Target, last_lines
 from faultcap.collectors.tools import find_tool, query
 from faultcap.schema import Dependency, Runtime
 
@@ -86,16 +86,25 @@ class NodeAdapter:
         return found
 
     def parse_failure(self, stdout: str, stderr: str) -> ParsedFailure | None:
+        """Parse the last error with a stack. Earlier ones were logged and survived."""
         for text in (stderr, stdout):
-            for match in _ERROR.finditer(text):
+            found = None
+            position = 0
+            while match := _ERROR.search(text, position):
+                position = match.end()
                 stack = _STACK.match(text, match.end())
                 if stack is None:
                     continue
+                position = stack.end()
                 frames = [label for line in stack.group(0).splitlines() if (label := _frame(line))]
                 if frames:
-                    return ParsedFailure(
-                        "node", match.group("type"), match.group("message") or "", frames[:50]
-                    )
+                    found = match, frames
+                    end = position
+            if found:
+                match, frames = found
+                after = re.sub(r"^Node\.js v\S+$", "", text[end:], flags=re.M)
+                message = f"{match.group('message') or ''}\n{last_lines(after)}".strip()
+                return ParsedFailure("node", match.group("type"), message, frames[:50])
         return None
 
 
