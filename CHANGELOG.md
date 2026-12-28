@@ -17,4 +17,4 @@ First public release.
 - Integrations for Python, Node.js, Git and Docker.
 
 Known limitations are listed in
-[PROJECT_STATUS.md](https://github.com/__OWNER__/faultcap/blob/main/PROJECT_STATUS.md).
+[PROJECT_STATUS.md](https://github.com/wolf32b/faultcap/blob/main/PROJECT_STATUS.md).

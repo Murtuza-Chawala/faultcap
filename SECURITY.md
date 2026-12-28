@@ -3,7 +3,7 @@
 ## Report a problem
 
 Please report privately through GitHub:
-**[Report a vulnerability](https://github.com/__OWNER__/faultcap/security/advisories/new)**.
+**[Report a vulnerability](https://github.com/wolf32b/faultcap/security/advisories/new)**.
 
 These count as security problems:
 

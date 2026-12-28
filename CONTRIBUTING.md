@@ -8,7 +8,7 @@ an issue first, so that nobody writes code that does not fit.
 You need Python 3.11 or newer, Git and pip 25.1 or newer.
 
 ```console
-git clone https://github.com/__OWNER__/faultcap
+git clone https://github.com/wolf32b/faultcap
 cd faultcap
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
@@ -44,7 +44,7 @@ CI runs the same checks on Linux, Windows and macOS.
 
 ## Good places to start
 
-Look for the [`good first issue`](https://github.com/__OWNER__/faultcap/labels/good%20first%20issue)
+Look for the [`good first issue`](https://github.com/wolf32b/faultcap/labels/good%20first%20issue)
 label. New failure parsers and token shapes are small, self-contained and useful.
 
 ## Screenshots

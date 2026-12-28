@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/__OWNER__/faultcap/actions/workflows/ci.yml"><img src="https://github.com/__OWNER__/faultcap/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+  <a href="https://github.com/wolf32b/faultcap/actions/workflows/ci.yml"><img src="https://github.com/wolf32b/faultcap/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-3a3d45" alt="Apache 2.0 license"></a>
   <img src="https://img.shields.io/badge/python-3.11%2B-3a3d45" alt="Python 3.11 or newer">
 </p>
@@ -51,7 +51,7 @@ and the exit code all match. Anything less is reported as similar, different or 
 You need Python 3.11 or newer. Faultcap is not on PyPI yet, so install it from the release:
 
 ```console
-pipx install https://github.com/__OWNER__/faultcap/releases/download/v0.1.0/faultcap-0.1.0-py3-none-any.whl
+pipx install https://github.com/wolf32b/faultcap/releases/download/v0.1.0/faultcap-0.1.0-py3-none-any.whl
 ```
 
 `uv tool install` and `pip install` accept the same address. Then check the installation:
@@ -141,7 +141,7 @@ concentrates on explaining why a failure does or does not carry over.
 ## Roadmap
 
 Next: publish to PyPI, recognise failures from more ecosystems (Go, Rust, Java), and compare two
-reports with each other. The [issue tracker](https://github.com/__OWNER__/faultcap/issues) has the
+reports with each other. The [issue tracker](https://github.com/wolf32b/faultcap/issues) has the
 details, and [PROJECT_STATUS.md](PROJECT_STATUS.md) lists what is done and what is missing.
 
 ## Contributing
