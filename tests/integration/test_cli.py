@@ -480,3 +480,38 @@ def test_a_successful_run_does_not_load_the_report_code(tmp_path: Path) -> None:
         [sys.executable, "-c", code], capture_output=True, text=True, check=True
     )
     assert result.stdout.strip() == "[]"
+
+
+def test_a_closed_pipe_is_not_an_error_message(project: Path) -> None:
+    path = project / "a.fcap"
+    path.write_bytes(pack(make_capsule(stderr="a line of text\n" * 200_000), ""))
+    process = subprocess.Popen(
+        [sys.executable, "-m", "faultcap", "inspect", "--full", str(path)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    assert process.stdout is not None
+    assert process.stderr is not None
+    process.stdout.read(10)
+    process.stdout.close()
+    assert b"Traceback" not in process.stderr.read()
+    process.stderr.close()
+    process.wait(30)
+
+
+@pytest.mark.parametrize(
+    "text", ["x" * 7_000_000, "`" * 3_000_000, "\n" * 3_000_000 + "x", "a b " * 1_500_000]
+)
+@pytest.mark.parametrize("command", [["inspect"], ["inspect", "--full"], ["export"]])
+def test_huge_reports_open_quickly(project: Path, text: str, command: list[str]) -> None:
+    path = project / "a.fcap"
+    path.write_bytes(pack(make_capsule(stderr=text), ""))
+    result = subprocess.run(
+        [sys.executable, "-m", "faultcap", *command, str(path)], capture_output=True, timeout=30
+    )
+    assert result.returncode == 0
+
+
+def test_replay_shows_the_whole_command(cli: Cli, project: Path) -> None:
+    path = craft(project / "a.fcap", ["python", "-c", "x" * 8000 + " the_end"])
+    assert "the_end" in cli("replay", str(path)).stderr

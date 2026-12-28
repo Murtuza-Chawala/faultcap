@@ -39,7 +39,7 @@ class Verdict(StrEnum):
 
 VERDICT_TEXT = {
     Verdict.COMPATIBLE: "This machine meets the captured conditions.",
-    Verdict.UNCERTAIN: "You can try, but the differences below may change the result.",
+    Verdict.UNCERTAIN: "You can try, but these differences may change the result.",
     Verdict.BLOCKED: "The failure cannot be reproduced here until the blockers are resolved.",
 }
 

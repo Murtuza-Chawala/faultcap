@@ -6,7 +6,9 @@ interpreted as Rich markup. Meaning never depends on colour alone.
 
 from __future__ import annotations
 
+import os
 import sys
+from typing import IO
 
 from rich.console import Console
 from rich.padding import Padding
@@ -43,12 +45,19 @@ _LEVEL_STYLE = {
 _ORDER = [Level.BLOCKER, Level.MAJOR, Level.UNKNOWN, Level.MINOR, Level.MATCH]
 
 
+def _console(file: IO[str]) -> Console:
+    # On Windows, Rich would try the old console API even when FORCE_COLOR asks for
+    # colours in a pipe, as CI logs do.
+    legacy = False if os.environ.get("FORCE_COLOR") else None
+    return Console(theme=THEME, highlight=False, file=file, legacy_windows=legacy)
+
+
 def out() -> Console:
-    return Console(theme=THEME, highlight=False, file=sys.stdout)
+    return _console(sys.stdout)
 
 
 def err() -> Console:
-    return Console(theme=THEME, highlight=False, file=sys.stderr)
+    return _console(sys.stderr)
 
 
 def error(problem: FaultcapError) -> None:
@@ -63,13 +72,25 @@ def heading(console: Console, title: str) -> None:
     console.print(Text(title, "heading"))
 
 
+def clip(text: str, limit: int = 2000) -> str:
+    """Bound text that Rich lays out, which takes minutes for a hostile megabyte."""
+    if len(text) <= limit:
+        return text
+    return f"{text[:limit]} [... {len(text) - limit} more characters, use export to see them]"
+
+
+def plain(console: Console, text: str, indent: str = "  ") -> None:
+    """Write text of any size as it is, without layout."""
+    console.file.write("".join(f"{indent}{line}\n" for line in text.split("\n")))
+
+
 def pairs(console: Console, rows: list[tuple[str, str | Text]]) -> None:
     table = Table.grid(padding=(0, 3, 0, 0))
     table.add_column(style="muted", no_wrap=True)
     table.add_column(overflow="fold")
     for label, value in rows:
-        table.add_row(Text(label), value if isinstance(value, Text) else Text(value))
-    console.print(Padding(table, (0, 0, 0, 2)))
+        table.add_row(Text(label), value if isinstance(value, Text) else Text(clip(value)))
+    console.print(Padding(table, (0, 0, 0, 2), expand=False))
 
 
 def redaction_text(report: Report) -> str:
@@ -104,7 +125,9 @@ def _output(console: Console, title: str, text: str, limit: int | None) -> None:
     if len(shown) < len(lines):
         note = f"  last {len(shown)} of {len(lines)} lines, use --full for all"
         console.print(Text(note, "muted"))
-    console.print(Padding(Text("\n".join(shown)), (0, 0, 0, 2)))
+    if limit is not None:
+        shown = [clip(line, 500) for line in shown]
+    plain(console, "\n".join(shown))
 
 
 def inspect(console: Console, capsule: Capsule, *, full: bool = False) -> None:
@@ -118,7 +141,7 @@ def inspect(console: Console, capsule: Capsule, *, full: bool = False) -> None:
     )
     if report.note:
         heading(console, "Note")
-        console.print(Padding(Text(report.note), (0, 0, 0, 2)))
+        plain(console, report.note)
     if command := report.command:
         heading(console, "Command")
         rows: list[tuple[str, str | Text]] = [
@@ -161,9 +184,10 @@ def inspect(console: Console, capsule: Capsule, *, full: bool = False) -> None:
                     Text.assemble(
                         f"{number}. {step.text}",
                         " " if step.code else "",
-                        (step.code or "", "code"),
+                        (clip(step.code or ""), "code"),
                     ),
                     (0, 0, 0, 2),
+                    expand=False,
                 )
             )
     for note in report.collection_notes:

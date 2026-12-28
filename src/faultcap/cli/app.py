@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import errno
 import io
 import json
+import os
 import platform
 import sys
 from datetime import datetime
@@ -292,7 +294,8 @@ def replay_command(
     console = render.err()
     if plan.original_command and not yes:
         console.print(Text("This report wants to run the following command:", "warn"))
-        render.pairs(console, [("Command", format_command(plan.argv)), ("In", str(plan.cwd))])
+        # Written without layout, so that nothing is ever shortened or hidden.
+        render.plain(console, f"{format_command(plan.argv)}\nin {plan.cwd}")
         if not _confirm("Run it on this machine?"):
             raise FaultcapError("Nothing was run.", hint="Use --yes to run without asking.")
     found = replay(
@@ -499,4 +502,12 @@ def main() -> NoReturn:
         sys.exit(problem.exit_code)
     except KeyboardInterrupt:
         sys.exit(130)
+    except OSError as problem:
+        # The reader of a pipe went away, as in "faultcap inspect x | head".
+        # Windows reports that as an invalid argument.
+        if problem.errno not in (errno.EPIPE, errno.EINVAL):
+            raise
+        with contextlib.suppress(OSError):
+            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        sys.exit(1)
     sys.exit(0)
