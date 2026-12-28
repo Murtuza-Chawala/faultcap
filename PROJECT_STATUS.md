@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-28, for version 0.1.0.
+Last updated: 2026-12-28, for version 0.1.0. Created and led by Kareem, see [AUTHORS.md](AUTHORS.md).
 
 ## Done
 
@@ -9,8 +9,8 @@ Last updated: 2026-12-28, for version 0.1.0.
 - Redaction by known value, token shape, label and custom rule, a preview, and a final leak scan.
 - Integrations for Python, Node.js, Git and Docker.
 - Documentation, an example project, contribution guides and release automation.
-- One adversarial review of the privacy and archive code. It found 15 problems. All are fixed and
-  have regression tests.
+- One AI-assisted adversarial review of the privacy and archive code. It found 15 problems. All
+  are fixed and have regression tests.
 
 ## Tested
 

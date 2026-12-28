@@ -62,4 +62,9 @@ files. Pick a directory without a personal name in its path. Please never edit a
 To publish on PyPI as well, register `release.yml` as a trusted publisher for the project on PyPI with
 the environment name `pypi`, and set the repository variable `PUBLISH_TO_PYPI` to `true`.
 
+## Leadership and credit
+
+[Kareem](https://github.com/wolf32b) created Faultcap and decides on its direction. Contributors keep
+the copyright in their work and are credited in [AUTHORS.md](AUTHORS.md).
+
 By contributing, you agree that your work is licensed under the [Apache License 2.0](LICENSE).

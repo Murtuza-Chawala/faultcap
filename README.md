@@ -150,6 +150,15 @@ Bug reports, redaction misses and new ecosystems are all welcome. [CONTRIBUTING.
 explains the setup, which takes about five minutes. Please report missed secrets
 [privately](SECURITY.md).
 
+## Creator & Project Leadership
+
+Faultcap was founded and created by **Kareem** ([@wolf32b](https://github.com/wolf32b)), who conceived
+the original idea, sets the product direction, makes the key architecture decisions and leads
+development. Version 0.1.0 was written with Claude Code, an AI coding assistant, to that specification.
+[AUTHORS.md](AUTHORS.md) has the details and credits.
+
 ## License
 
-[Apache License 2.0](LICENSE)
+Copyright (c) 2026 Kareem. Contributors keep the copyright in their own work.
+
+Available under the [Apache License 2.0](LICENSE).
