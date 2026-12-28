@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 592" role="img" aria-label="Faultcap architecture" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title>Faultcap architecture</title>
+  <defs>
+    <marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#9a9ea8"/></marker>
+    <marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#e5484d"/></marker>
+  </defs>
+  <rect width="800" height="592" rx="12" fill="#17181c"/>
+  <rect x="32" y="32" width="736" height="62" rx="6" fill="#1f2127" stroke="#3a3d45" stroke-width="1"/>
+  <text x="48" y="59" fill="#e6e8ec" font-size="15" font-weight="600">cli</text>
+  <text x="48" y="82" fill="#9a9ea8" font-size="13" >Commands, options, exit codes and terminal output</text>
+  <rect x="32" y="130" width="168" height="104" rx="6" fill="#1f2127" stroke="#3a3d45" stroke-width="1"/>
+  <text x="48" y="157" fill="#e6e8ec" font-size="15" font-weight="600">core/runner</text>
+  <text x="48" y="180" fill="#9a9ea8" font-size="13" >Runs without a shell,</text>
+  <text x="48" y="199" fill="#9a9ea8" font-size="13" >bounded output</text>
+  <rect x="216" y="130" width="168" height="104" rx="6" fill="#1f2127" stroke="#3a3d45" stroke-width="1"/>
+  <text x="232" y="157" fill="#e6e8ec" font-size="15" font-weight="600">collectors</text>
+  <text x="232" y="180" fill="#9a9ea8" font-size="13" >System, Git, variables,</text>
+  <text x="232" y="199" fill="#9a9ea8" font-size="13" >manifests</text>
+  <rect x="400" y="130" width="168" height="104" rx="6" fill="#1f2127" stroke="#3a3d45" stroke-width="1"/>
+  <text x="416" y="157" fill="#e6e8ec" font-size="15" font-weight="600">adapters</text>
+  <text x="416" y="180" fill="#9a9ea8" font-size="13" >Python, Node.js, Docker</text>
+  <text x="416" y="199" fill="#9a9ea8" font-size="13" >One file per ecosystem</text>
+  <rect x="584" y="130" width="184" height="104" rx="6" fill="#1f2127" stroke="#3a3d45" stroke-width="1"/>
+  <text x="600" y="157" fill="#e6e8ec" font-size="15" font-weight="600">verify</text>
+  <text x="600" y="180" fill="#9a9ea8" font-size="13" >Compares conditions,</text>
+  <text x="600" y="199" fill="#9a9ea8" font-size="13" >replays with consent</text>
+  <path d="M116 94L116 126" stroke="#9a9ea8" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M300 94L300 126" stroke="#9a9ea8" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M484 94L484 126" stroke="#9a9ea8" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M676 94L676 126" stroke="#9a9ea8" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="32" y="274" width="536" height="66" rx="6" fill="#1f2127" stroke="#e5484d" stroke-width="1.5"/>
+  <text x="48" y="301" fill="#e6e8ec" font-size="15" font-weight="600">privacy</text>
+  <text x="48" y="324" fill="#9a9ea8" font-size="13" >Redaction rules, local secret values, path placeholders</text>
+  <path d="M116 234L116 270" stroke="#9a9ea8" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M300 234L300 270" stroke="#9a9ea8" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M484 234L484 270" stroke="#9a9ea8" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="32" y="380" width="536" height="66" rx="6" fill="#1f2127" stroke="#3a3d45" stroke-width="1"/>
+  <text x="48" y="407" fill="#e6e8ec" font-size="15" font-weight="600">core/capture</text>
+  <text x="48" y="430" fill="#9a9ea8" font-size="13" >Builds the report, fingerprints the failure, scans once more for leaks</text>
+  <path d="M300 340L300 376" stroke="#9a9ea8" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="32" y="486" width="350" height="66" rx="6" fill="#1f2127" stroke="#3a3d45" stroke-width="1"/>
+  <text x="48" y="513" fill="#e6e8ec" font-size="15" font-weight="600">capsule</text>
+  <text x="48" y="536" fill="#9a9ea8" font-size="13" >Writes .fcap, reads it as untrusted input</text>
+  <rect x="398" y="486" width="170" height="66" rx="6" fill="#1f2127" stroke="#3a3d45" stroke-width="1"/>
+  <text x="414" y="513" fill="#e6e8ec" font-size="15" font-weight="600">exporters</text>
+  <text x="414" y="536" fill="#9a9ea8" font-size="13" >Markdown, JSON</text>
+  <path d="M207 446L207 482" stroke="#9a9ea8" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M483 446L483 482" stroke="#9a9ea8" stroke-width="1.5" marker-end="url(#a)"/>
+  <path d="M382 536H390V570H676V238" fill="none" stroke="#9a9ea8" stroke-width="1.5" marker-end="url(#a)"/>
+  <text x="688" y="420" fill="#9a9ea8" font-size="13" text-anchor="start" font-weight="400">received</text>
+  <text x="688" y="438" fill="#9a9ea8" font-size="13" text-anchor="start" font-weight="400">capsule</text>
+</svg>

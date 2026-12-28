@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="Faultcap">
+  <title>Faultcap</title>
+  <defs>
+    <clipPath id="l"><path d="M0 0H146L110 256H0Z"/></clipPath>
+    <clipPath id="r"><path d="M158 0H256V256H122Z"/></clipPath>
+  </defs>
+  <g transform="rotate(-24 128 128)">
+    <g clip-path="url(#l)"><rect x="24" y="80" width="208" height="80" rx="40" fill="#d9dbe0"/></g>
+    <g transform="translate(-3 22)" clip-path="url(#r)"><rect x="24" y="80" width="208" height="80" rx="40" fill="#e5484d"/></g>
+  </g>
+</svg>

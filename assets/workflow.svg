@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 422" role="img" aria-label="Faultcap workflow" font-family="ui-sans-serif, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title>Faultcap workflow</title>
+  <defs>
+    <marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#9a9ea8"/></marker>
+    <marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#e5484d"/></marker>
+  </defs>
+  <rect width="800" height="422" rx="12" fill="#17181c"/>
+  <text x="32" y="42" fill="#e6e8ec" font-size="17" text-anchor="start" font-weight="600">Reporter</text>
+  <text x="32" y="64" fill="#9a9ea8" font-size="13" text-anchor="start" font-weight="400">where it fails</text>
+  <rect x="32" y="84" width="216" height="104" rx="6" fill="#1f2127" stroke="#3a3d45" stroke-width="1"/>
+  <text x="48" y="111" fill="#e6e8ec" font-size="15" font-weight="600">faultcap run</text>
+  <text x="48" y="134" fill="#9a9ea8" font-size="13" >Runs the command,</text>
+  <text x="48" y="153" fill="#9a9ea8" font-size="13" >copies its output,</text>
+  <text x="48" y="172" fill="#9a9ea8" font-size="13" >keeps its exit code</text>
+  <path d="M248 136L284 136" stroke="#9a9ea8" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="288" y="84" width="216" height="104" rx="6" fill="#1f2127" stroke="#e5484d" stroke-width="1.5"/>
+  <text x="304" y="111" fill="#e6e8ec" font-size="15" font-weight="600">Redact and check</text>
+  <text x="304" y="134" fill="#9a9ea8" font-size="13" >Secrets and personal paths</text>
+  <text x="304" y="153" fill="#9a9ea8" font-size="13" >leave before anything</text>
+  <text x="304" y="172" fill="#9a9ea8" font-size="13" >is written</text>
+  <path d="M504 136L540 136" stroke="#9a9ea8" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="544" y="84" width="224" height="104" rx="6" fill="#1f2127" stroke="#3a3d45" stroke-width="1"/>
+  <text x="560" y="111" fill="#e6e8ec" font-size="15" font-weight="600">bug.fcap</text>
+  <text x="560" y="134" fill="#9a9ea8" font-size="13" >Conditions, output and a</text>
+  <text x="560" y="153" fill="#9a9ea8" font-size="13" >fingerprint of the failure.</text>
+  <text x="560" y="172" fill="#9a9ea8" font-size="13" >No source code</text>
+  <path d="M656 188V282" stroke="#e5484d" stroke-width="1.5" marker-end="url(#b)"/>
+  <text x="640" y="240" fill="#9a9ea8" font-size="13" text-anchor="end" font-weight="400">you decide whether to share it</text>
+  <text x="32" y="242" fill="#e6e8ec" font-size="17" text-anchor="start" font-weight="600">Colleague</text>
+  <text x="32" y="264" fill="#9a9ea8" font-size="13" text-anchor="start" font-weight="400">in their own checkout</text>
+  <rect x="544" y="286" width="224" height="104" rx="6" fill="#1f2127" stroke="#3a3d45" stroke-width="1"/>
+  <text x="560" y="313" fill="#e6e8ec" font-size="15" font-weight="600">faultcap inspect</text>
+  <text x="560" y="336" fill="#9a9ea8" font-size="13" >Reads it safely in memory,</text>
+  <text x="560" y="355" fill="#9a9ea8" font-size="13" >never runs or extracts it</text>
+  <path d="M544 338L508 338" stroke="#9a9ea8" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="288" y="286" width="216" height="104" rx="6" fill="#1f2127" stroke="#3a3d45" stroke-width="1"/>
+  <text x="304" y="313" fill="#e6e8ec" font-size="15" font-weight="600">faultcap verify</text>
+  <text x="304" y="336" fill="#9a9ea8" font-size="13" >Explains what differs here</text>
+  <text x="304" y="355" fill="#9a9ea8" font-size="13" >and what blocks a</text>
+  <text x="304" y="374" fill="#9a9ea8" font-size="13" >reproduction</text>
+  <path d="M288 338L252 338" stroke="#9a9ea8" stroke-width="1.5" marker-end="url(#a)"/>
+  <rect x="32" y="286" width="216" height="104" rx="6" fill="#1f2127" stroke="#3a3d45" stroke-width="1"/>
+  <text x="48" y="313" fill="#e6e8ec" font-size="15" font-weight="600">faultcap replay</text>
+  <text x="48" y="336" fill="#9a9ea8" font-size="13" >Asks first, runs the command,</text>
+  <text x="48" y="355" fill="#9a9ea8" font-size="13">then compares the failures</text>
+</svg>
