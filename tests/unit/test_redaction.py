@@ -332,6 +332,8 @@ def test_redaction_is_idempotent(redactor: Redactor) -> None:
         " " * 125_000,
         "\x1b]" * 50_000,
         "-token " * 17_000,
+        "--password " * 11_000,
+        "-----BEGIN " * 11_000,
     ],
 )
 def test_hostile_input_finishes_quickly(redactor: Redactor, text: str) -> None:

@@ -20,7 +20,7 @@ def _escape(text: str) -> str:
     text = re.sub(r"([\\`*_{}\[\]()<>#+!|~$&])", r"\\\1", text)
     # GitHub looks for these after rendering, where a backslash is already gone. An
     # empty comment splits the text without being visible or ending up in a copy.
-    return re.sub(r"(@|#|://|www(?=\.))", r"\1<!-- -->", text)
+    return re.sub(r"(?i)(@|#|://|www(?=\.)|\bgh(?=-\d))", r"\1<!-- -->", text)
 
 
 def _cell(text: str) -> str:

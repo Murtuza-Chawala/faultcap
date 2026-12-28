@@ -31,7 +31,7 @@ PAYLOADS = [
     "```\n[click](http://evil.example)\n~~~\n@someone",
     "</summary></details><script>x</script> http://evil.example www.evil.example",
     "\\` \\| [click](http://evil.example) \\@someone",
-    "![x](http://evil.example/x.png) &#64;someone &lt;b&gt;",
+    "![x](http://evil.example/x.png) &#64;someone &lt;b&gt; GH-1 gh-2",
 ]
 
 
@@ -94,7 +94,7 @@ def test_every_field_stays_text(payload: str) -> None:
             assert allowed_html.fullmatch(item.content), item.content
         if item.type == "text":
             # GitHub links these after rendering, so they must be split up.
-            assert not re.search(r"@\w|#\d|\w://\w|www\.", item.content), item.content
+            assert not re.search(r"(?i)@\w|#\d|\w://\w|www\.|gh-\d", item.content), item.content
     # The first heading quotes the error message. The others are fixed.
     expected = headings(to_markdown(hostile("plain")))
     assert headings(markdown)[1:] == expected[1:]
