@@ -1,0 +1,5 @@
+[collect]
+git = true
+
+[environment]
+include = ["INVOICE_API_TOKEN", "INVOICE_REGION"]
