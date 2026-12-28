@@ -15,6 +15,12 @@ KEYWORD = (
     r"|(?:api|access|private|auth|encryption|signing|account|master|service|subscription)"
     r"[_\- ]?key)"
 )
+# A complete name, for places where a value follows. The second line lists words that
+# are too common to match anywhere, so they need a separator in front.
+KEY = (
+    r"[\w.\-]{0,64}?(?:" + KEYWORD + r"|(?:[_\-]pass|_auth|[_\-]creds?|dsn|jwt)(?![A-Za-z\-])"
+    r"|(?-i:[A-Z0-9_]{0,60}_KEY)(?![A-Za-z]))[\w.\-]{0,64}"
+)
 SENSITIVE_NAME = re.compile(
     KEYWORD + r"|(?:^|_)(?:KEY|PASS|AUTH|DSN|CREDS?|PAT|JWT|COOKIE|SALT|WEBHOOK)(?:_|$)", re.I
 )
@@ -29,6 +35,10 @@ class Rule:
     description: str
     strong: bool = True
     """Strong rules have a distinctive shape, so the final leak scan repeats them."""
+
+
+# Like \b, but also true after an escaped line break or tab, as in "\\r\\nCookie: ...".
+_START = r"(?:(?<![A-Za-z0-9_])|(?<=\\[nrt]))"
 
 
 def _rule(
@@ -49,16 +59,20 @@ TOKEN_RULES: tuple[Rule, ...] = (
     _rule(PRIVATE_KEY, _KEY_HEADER + r"[\s\S]{0,16384}?" + _KEY_FOOTER, "PEM and PGP private keys"),
     # The footer can be missing when output was truncated.
     _rule(PRIVATE_KEY, _KEY_HEADER + r"[A-Za-z0-9+/=\\\s:,.\-]{0,16384}", "Truncated private keys"),
-    _rule("aws-access-key", r"\b(?:AKIA|ASIA|ABIA|ACCA)[A-Z0-9]{16}\b", "AWS access key IDs"),
+    _rule(
+        "aws-access-key", _START + r"(?:AKIA|ASIA|ABIA|ACCA)[A-Z0-9]{16}\b", "AWS access key IDs"
+    ),
     _rule(
         "github-token",
-        r"\b(?:gh[pousr]_[A-Za-z0-9_.\-]{20,512}|github_pat_[A-Za-z0-9_]{20,255})",
+        _START + r"(?:gh[pousr]_[A-Za-z0-9_.\-]{20,512}|github_pat_[A-Za-z0-9_]{20,255})",
         "GitHub tokens",
     ),
     _rule(
-        "gitlab-token", r"\bgl(?:pat|ptt|dt|rt|cbt|oas)-[A-Za-z0-9_.\-]{16,255}", "GitLab tokens"
+        "gitlab-token",
+        _START + r"gl(?:pat|ptt|dt|rt|cbt|oas)-[A-Za-z0-9_.\-]{16,255}",
+        "GitLab tokens",
     ),
-    _rule("slack-token", r"\bx(?:ox[a-z]|app)-[A-Za-z0-9\-]{10,255}", "Slack tokens"),
+    _rule("slack-token", _START + r"x(?:ox[a-z]|app)-[A-Za-z0-9\-]{10,255}", "Slack tokens"),
     _rule(
         "slack-webhook",
         r"https://hooks\.slack\.com/(?:services|workflows|triggers)/[A-Za-z0-9/_\-]{10,255}",
@@ -69,50 +83,71 @@ TOKEN_RULES: tuple[Rule, ...] = (
         r"https://(?:\w{1,10}\.)?discord(?:app)?\.com/api/webhooks/\d{5,30}/[\w\-]{20,120}",
         "Discord webhook URLs",
     ),
-    _rule("google-key", r"\bAIza[A-Za-z0-9_\-]{35}", "Google API keys"),
+    _rule("google-key", _START + r"AIza[A-Za-z0-9_\-]{35}", "Google API keys"),
     _rule(
         "google-oauth",
-        r"\b(?:ya29\.[A-Za-z0-9_\-.]{20,2048}|GOCSPX-[A-Za-z0-9_\-]{20,64})",
+        _START + r"(?:ya29\.[A-Za-z0-9_\-.]{20,2048}|GOCSPX-[A-Za-z0-9_\-]{20,64})",
         "Google OAuth tokens and client secrets",
     ),
     _rule(
-        "stripe-key", r"\b(?:[sr]k_(?:live|test)|whsec)_[A-Za-z0-9]{16,255}", "Stripe secret keys"
+        "stripe-key",
+        _START + r"(?:[sr]k_(?:live|test)|whsec)_[A-Za-z0-9]{16,255}",
+        "Stripe secret keys",
     ),
     _rule(
-        "ai-provider-key", r"\bsk-[A-Za-z0-9_\-]{20,255}", "OpenAI- and Anthropic-style API keys"
+        "ai-provider-key",
+        _START + r"sk-[A-Za-z0-9_\-]{20,255}",
+        "OpenAI- and Anthropic-style API keys",
     ),
-    _rule("huggingface-token", r"\bhf_[A-Za-z0-9]{20,255}", "Hugging Face tokens"),
-    _rule("npm-token", r"\bnpm_[A-Za-z0-9]{36,255}", "npm tokens"),
-    _rule("pypi-token", r"\bpypi-[A-Za-z0-9_\-]{32,1024}", "PyPI tokens"),
-    _rule("sendgrid-key", r"\bSG\.[\w\-]{16,64}\.[\w\-]{16,64}", "SendGrid API keys"),
-    _rule("digitalocean-token", r"\bdo[opr]_v1_[a-f0-9]{64}", "DigitalOcean tokens"),
+    _rule("huggingface-token", _START + r"hf_[A-Za-z0-9]{20,255}", "Hugging Face tokens"),
+    _rule("npm-token", _START + r"npm_[A-Za-z0-9]{36,255}", "npm tokens"),
+    _rule("pypi-token", _START + r"pypi-[A-Za-z0-9_\-]{32,1024}", "PyPI tokens"),
+    _rule("sendgrid-key", _START + r"SG\.[\w\-]{16,64}\.[\w\-]{16,64}", "SendGrid API keys"),
+    _rule("digitalocean-token", _START + r"do[opr]_v1_[a-f0-9]{64}", "DigitalOcean tokens"),
     _rule(
         "jwt",
-        r"\beyJ[A-Za-z0-9_\-]{8,4096}\.[A-Za-z0-9_\-]{8,8192}(?:\.[A-Za-z0-9_\-]{0,2048})?",
+        _START + r"eyJ[A-Za-z0-9_\-]{8,4096}\.[A-Za-z0-9_\-]{8,8192}(?:\.[A-Za-z0-9_\-]{0,2048})?",
         "JSON Web Tokens",
     ),
 )
 
+# A header can be a line of text, an item of a mapping or a tuple of bytes:
+#   Cookie: a=b      "cookie": "a=b"      (b'cookie', b'a=b')
+_PAIR = (
+    r"\\{0,4}[\"'][ \t]{0,8}(?:=>|[:=,])[ \t]{0,8}\[?b?(?P<quote>\\{0,4}[\"'])"
+    r"(?P<secret>(?:(?!(?P=quote))[^\r\n]){1,8192})"
+)
+_TO_LINE_END = r"(?P<secret>(?:(?!\\[rn])[^\r\n]){1,8192})"
+
+
+def _header_rules(name: str, header: str, description: str) -> tuple[Rule, ...]:
+    return tuple(
+        _rule(name, pattern, description, strong=False, flags=re.I)
+        for pattern in (
+            _START + header + _PAIR,
+            # The whole header is quoted, as in: curl -H "Authorization: ..." URL
+            r"(?P<quote>[\"'])" + header + r"[ \t]{0,8}:[ \t]{0,8}"
+            r"(?P<secret>(?:(?!(?P=quote))[^\r\n]){1,8192})(?P=quote)",
+            _START
+            + header
+            + r"[ \t]{0,8}[:=](?![ \t]*<redacted:"
+            + name
+            + r")[ \t]{0,8}"
+            + _TO_LINE_END,
+        )
+    )
+
+
 CONTEXT_RULES: tuple[Rule, ...] = (
-    _rule(
-        "authorization-header",
-        r"\b(?:proxy-)?authorization(?:\\{0,4}[\"'])?\s{0,8}[:=]\s{0,8}(?:\\{0,4}[\"'])?"
-        r"(?P<secret>[^\r\n\"']{1,8192})",
-        "Authorization header values",
-        strong=False,
-        flags=re.I,
+    *_header_rules(
+        "authorization-header", r"(?:proxy-)?authorization", "Authorization header values"
     ),
+    *_header_rules("cookie", r"(?:set-)?cookie", "Cookie headers"),
     _rule(
         "bearer-token",
-        r"\bBearer\s{1,8}(?P<secret>(?=[A-Za-z._~+/=\-]{0,64}\d)[A-Za-z0-9._~+/=\-]{8,8192})",
+        _START
+        + r"Bearer\s{1,8}(?P<secret>(?=[A-Za-z._~+/=\-]{0,64}\d)[A-Za-z0-9._~+/=\-]{8,8192})",
         "Bearer tokens outside a header",
-        strong=False,
-        flags=re.I,
-    ),
-    _rule(
-        "cookie",
-        r"\b(?:set-)?cookie(?:\\{0,4}[\"'])?\s{0,8}[:=]\s{0,8}(?P<secret>[^\r\n]{1,8192})",
-        "Cookie headers",
         strong=False,
         flags=re.I,
     ),
@@ -120,9 +155,17 @@ CONTEXT_RULES: tuple[Rule, ...] = (
         "url-credentials",
         # First form: a password that itself contains "/" or "@". The lookahead keeps
         # URLs such as http://localhost:3000/@vite/client intact.
-        r"\b[a-z][a-z0-9+.\-]{1,20}://(?P<secret>(?!git@)"
+        _START + r"[a-z][a-z0-9+.\-]{1,20}://(?P<secret>(?!git@)"
         r"(?:[^\s\"'<>@/:]{0,256}:(?!\d{1,5}/)[^\s\"'<>]{1,512}|[^\s\"'<>@/]{1,512}))@",
         "User names and passwords inside URLs",
+        flags=re.I,
+    ),
+    _rule(
+        "signed-url",
+        r"[?&](?:sig|signature|x-(?:amz|goog)-(?:signature|credential|security-token))="
+        r"(?P<secret>[^\s&\"'<>]{1,4096})",
+        "Signatures in pre-signed URLs",
+        strong=False,
         flags=re.I,
     ),
 )
@@ -134,22 +177,60 @@ EMAIL = _rule(
     strong=False,
 )
 
-# KEY=value, key: value, "key": "value", and the same with escaped quotes.
+_QUOTED = r"\"(?:[^\"\\\r\n]|\\.){0,8192}\"|'(?:[^'\\\r\n]|\\.){0,8192}'"
+
+# KEY=value, key: value, "key": "value", env["KEY"] = "value", key: str = "value",
+# key == "value", ("key", "value"), and the same with escaped quotes.
 ASSIGNMENT_PATTERN = re.compile(
-    r"(?<![\w.\-])(?P<key>[\w.\-]{0,64}?" + KEYWORD + r"[\w.\-]{0,64})"
-    r"(?:\\{0,4}[\"'])?(?P<sep>\s{0,8}(?:=>|:=|=|:)\s{0,8})"
-    r"(?P<value>\\{1,4}[\"'][^\r\n]{0,4096}?\\{1,4}[\"']"
-    r"|\"(?:[^\"\\\r\n]|\\.){0,8192}\"|'(?:[^'\\\r\n]|\\.){0,8192}'|[^\s]{1,8192})",
+    r"(?<![\w.\-])(?P<key>" + KEY + r")"
+    r"(?P<sep>(?:\\{0,4}[\"'])?\]?[ \t]{0,64}"
+    r"(?:=>|:=|={1,3}|!==?|:[ \t]{0,8}[A-Za-z][\w.]{0,40}(?:[ \t]?\|[ \t]?None)?[ \t]{0,8}=(?!=)|:"
+    r"|(?<=[\"']),(?=[ \t]{0,8}b?[\"']))[ \t]{0,256}b?)"
+    r"(?P<value>(?P<escaped>\\{1,4}[\"'])[^\r\n]{0,4096}?(?<!\\)(?P=escaped)"
+    r"|\"{3}[\s\S]{0,8192}?\"{3}|" + _QUOTED + r"|\[[^\]\r\n]{0,8192}\]|[^\s]{1,8192})",
     re.I,
 )
 # --password hunter2 inside a larger line of text.
 FLAG_PATTERN = re.compile(
-    r"(?<!\S)--?[\w\-]{0,40}?" + KEYWORD + r"[\w\-]{0,40}\s{1,4}(?P<value>[^\s\-<\[][^\s]{0,8192})",
+    r"(?<!\S)--?[\w\-]{0,40}?"
+    + KEY
+    + r"[ \t]{1,4}(?P<value>"
+    + _QUOTED
+    + r"|[^\s\-<\[][^\s]{0,8192})",
     re.I,
 )
-FLAG_NAME = re.compile(r"^--?[\w\-]{0,40}?" + KEYWORD + r"[\w\-]{0,40}$", re.I)
-ARG_ASSIGNMENT = re.compile(
-    r"^(?P<key>[\w.\-]{0,64}?" + KEYWORD + r"[\w.\-]{0,64}=)(?P<value>.+)$", re.I | re.S
+FLAG_NAME = re.compile(r"^--?" + KEY + "$", re.I)
+ARG_ASSIGNMENT = re.compile(r"^(?P<key>" + KEY + r"=)(?P<value>.+)$", re.I | re.S)
+
+# Forms in which the name and the value are further apart.
+STRUCTURED_PATTERNS = (
+    # password: |
+    #   hunter2
+    re.compile(
+        r"^(?P<indent>[ \t]{0,64})(?:-[ ])?[\"']?"
+        + KEY
+        + r"[\"']?[ \t]{0,8}:[ \t]{0,8}[|>][+\-\d]{0,2}"
+        r"[ \t]{0,8}\n(?P<secret>(?:(?P=indent)[ \t]{1,64}[^\n]{0,8192}(?:\n|\Z)){1,200})",
+        re.I | re.M,
+    ),
+    # name: DB_PASSWORD
+    # value: hunter2
+    re.compile(
+        r"\bname\\{0,2}[\"']?[ \t]{0,8}[:=][ \t]{0,8}\\{0,2}[\"']?"
+        + KEY
+        + r"\\{0,2}[\"']?[ \t]{0,8},?\s{0,64}"
+        r"\\{0,2}[\"']?value\\{0,2}[\"']?[ \t]{0,8}[:=][ \t]{0,8}(?P<secret>"
+        + _QUOTED
+        + r"|[^\s]{1,8192})",
+        re.I,
+    ),
+    # <password>hunter2</password>
+    re.compile(r"<" + KEY + r"(?:[ \t][^<>]{0,200})?>(?P<secret>[^<]{1,4096})</", re.I),
+    # "auth": "dXNlcjpwYXNz", as in Docker's settings
+    re.compile(
+        r"[\"'](?:pass|auth|key)\\{0,4}[\"'][ \t]{0,8}:[ \t]{0,8}(?P<quote>\\{0,4}[\"'])"
+        r"(?P<secret>(?:(?!(?P=quote))[^\r\n]){6,8192})(?P=quote)"
+    ),
 )
 
 DESCRIPTIONS: dict[str, str] = {

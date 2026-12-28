@@ -15,10 +15,18 @@ HOME = "~"
 TEMP = "<tmp>"
 USER = "<user>"
 
+# Where an absolute path may begin: not inside a word, but after an option such as
+# -I/home/x, a drive letter, or a directory that systems mount homes under.
+_ROOT = (
+    r"(?:(?<![\w.\-])|(?<=[\\/][A-Za-z])|(?<=(?<![\w\-])-[A-Za-z])|(?<=%3[Aa])"
+    r"|(?<=[\\/]var)|(?<=[\\/]Data)|(?<=[\\/]mnt)|(?<=[\\/]export)|(?<=[\\/]host))"
+)
+_NAME = r"[^\\/\s:\"'<>|*?]{1,64}"
 # Any other account's home directory: /home/x, /Users/x, C:\\Users\\x, /c/Users/x.
 _OTHER_HOME = re.compile(
-    r"(?P<prefix>(?:(?<![\w.])|(?<=[\\/][A-Za-z]))[\\/]{1,4}(?:Users|home)[\\/]{1,4})"
-    r"(?!<)[^\\/\s:\"'<>|*?]{1,128}",
+    r"(?P<prefix>" + _ROOT + r"[\\/]{1,4}(?:Users|home)[\\/]{1,4})(?!<)"
+    # A name with spaces is only recognised when the path continues after it.
+    r"(?:" + _NAME + r"(?:[ ]" + _NAME + r"){1,3}(?=[\\/])|[^\\/\s:\"'<>|*?]{1,128})",
     re.I,
 )
 
@@ -35,12 +43,12 @@ def _path_pattern(path: str) -> re.Pattern[str]:
     drive = ""
     if match := re.match(r"^([A-Za-z]):", path):
         letter = match.group(1)
-        drive = rf"(?:{letter}:|(?<![\w.])/(?:mnt/|cygdrive/)?{letter}(?=/))"
+        drive = rf"(?:{letter}(?::|%3[Aa])|(?<![\w.])/(?:mnt/|cygdrive/)?{letter}(?=/))"
         path = path[2:]
     parts = [part for part in re.split(r"[\\/]+", path) if part]
     # A URL-encoded space is the only encoding tools commonly print.
     body = "".join(r"[\\/]{1,4}" + re.escape(part).replace(r"\ ", r"(?:\ |%20)") for part in parts)
-    start = drive or r"(?<![\w.\-])"
+    start = drive or _ROOT
     # A path is only that path when the last component ends here.
     return re.compile(start + body + r"(?![\w\-])", re.I if os.name == "nt" else 0)
 

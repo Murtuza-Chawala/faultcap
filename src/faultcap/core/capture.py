@@ -6,6 +6,7 @@ import fnmatch
 import os
 import shlex
 import uuid
+from collections.abc import Iterator
 from datetime import UTC, datetime
 
 from faultcap import __version__
@@ -131,6 +132,17 @@ def _drop_excluded(session: Session, collected: Collected) -> list[Dependency]:
     return kept
 
 
+def _strings(value: object) -> Iterator[str]:
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+
+
 def _check_for_leaks(capsule: Capsule, redactor: Redactor) -> None:
     """Search the finished report once more, independently of how it was built."""
     report = capsule.report
@@ -143,13 +155,16 @@ def _check_for_leaks(capsule: Capsule, redactor: Redactor) -> None:
     if report.git and report.git.branch:
         free_text.append(report.git.branch)
     free_text += [item.value for item in report.environment if item.value]
-    leaks = set(redactor.find_leaks("\n".join(free_text)))
-    # Structured fields hold names such as "python", which may equal a weak
-    # local password, so they are only searched for token shapes.
-    leaks |= set(redactor.find_leaks(report.model_dump_json(exclude={"privacy"}), known=False))
+    leaks = {name for value in free_text for name in redactor.find_leaks(value)}
+    # Structured fields hold names such as "python", which may equal a weak local
+    # password, and digests, which a custom rule may match. Only token shapes count
+    # there. Each value is searched alone: JSON would join lines that are separate.
+    for value in _strings(report.model_dump(mode="json", exclude={"privacy"})):
+        leaks |= set(redactor.find_leaks(value, known=False))
     if leaks:
         raise LeakError(
-            f"No report was written: the final scan still found secrets ({', '.join(leaks)}).",
+            "No report was written: the final scan still found secrets "
+            f"({', '.join(sorted(leaks))}).",
             hint="This is a bug in Faultcap. Please report it without including the secret.",
         )
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import getpass
+import html
 import json
 import re
 import socket
@@ -31,9 +32,11 @@ _COMMON_NAMES = frozenset(
 # Assigned values that are clearly not secrets.
 _HARMLESS = re.compile(
     r"^(?:none|null|nil|true|false|undefined|str|string|int|bool|bytes|any|optional\S*|required"
-    r"|\*+|\.{3}|x{3,}|\{|\[|\(|\||>)$|^[A-Za-z_][\w.]*[(\[]",
-    re.I,
+    r"|\*+|\.{3}|x{3,}|\{.*|\[[\d\s,.\-]*\]?|\(|\||>)$",
+    re.I | re.S,
 )
+# token = get_token(...), in source lines that a traceback quotes
+_CALL = re.compile(r"^[A-Za-z_][\w.]*[(\[]")
 _HARMLESS_KEY = re.compile(
     r"(?:Error|Exception|Warning)$|(?:count|limit|usage|type|length|len|size|ttl|expiry|expires_in)$",
     re.I,
@@ -50,14 +53,22 @@ def _variants(value: str) -> set[str]:
     raw = value.encode("utf-8", "replace")
     found = {
         value,
-        quote(value, safe=""),
-        quote_plus(value),
+        html.escape(value),
         json.dumps(value)[1:-1],
         json.dumps(value, ensure_ascii=False)[1:-1],
         repr(value)[1:-1],
         base64.b64encode(raw).decode().rstrip("="),
         base64.urlsafe_b64encode(raw).decode().rstrip("="),
     }
+    # Python, curl and JavaScript each leave different characters unescaped.
+    for encoded in (
+        quote(value, safe=""),
+        quote(value),
+        quote(value, safe="!'()*~"),
+        quote(value, safe="!'()*~;,/?:@&=+$#"),
+        quote_plus(value),
+    ):
+        found |= {encoded, re.sub(r"%[0-9A-F]{2}", lambda match: match.group(0).lower(), encoded)}
     # A multi-line secret can be printed one line at a time.
     if "\n" in value:
         found |= {line.strip() for line in value.splitlines() if len(line.strip()) >= 16}
@@ -134,7 +145,7 @@ class Redactor:
         def replace(match: re.Match[str]) -> str:
             whole = match.group(0)
             secret = match.group("secret") if has_group else whole
-            if not secret or _PLACEHOLDER.fullmatch(secret.strip()):
+            if not secret or self._already_redacted(secret):
                 return whole
             if not has_group:
                 return self._placeholder(name, secret)
@@ -144,12 +155,21 @@ class Redactor:
 
         return pattern.sub(replace, text)
 
+    @staticmethod
+    def _already_redacted(value: str) -> bool:
+        """Whether nothing but placeholders and punctuation is left."""
+        rest, count = _PLACEHOLDER.subn("", value)
+        return count > 0 and re.search(r"\w", rest) is None
+
     def _assignment(self, match: re.Match[str]) -> str:
         whole, key, value = match.group(0), match.group("key"), match.group("value")
-        if _HARMLESS_KEY.search(key) or (key.startswith("-") and ":" in match.group("sep")):
+        separator = match.group("sep")
+        if _HARMLESS_KEY.search(key) or (key.startswith("-") and ":" in separator):
             return whole
         bare, suffix = self._unwrap(value)
-        if not bare or _HARMLESS.match(bare) or _PLACEHOLDER.search(bare):
+        if not bare or _HARMLESS.match(bare) or self._already_redacted(bare):
+            return whole
+        if re.search(r"[ \t]=[ \t]", separator) and _CALL.match(value):
             return whole
         # Token counts are numbers, not secrets.
         if bare.isdigit() and re.search(r"tokens?$", key, re.I) and len(bare) < 8:
@@ -161,17 +181,37 @@ class Redactor:
     @staticmethod
     def _unwrap(value: str) -> tuple[str, str]:
         """Split quotes and trailing punctuation from an assigned value."""
-        if match := re.fullmatch(r"(\\*[\"'])(.*?)(\\*[\"'])", value, re.S):
+        if match := re.fullmatch(r"(\"{3}|\\*[\"'])(.*)(\1)", value, re.S):
             return match.group(2), match.group(3)
+        if value.startswith("["):
+            return value, ""
         bare = value.rstrip(_TRAILING)
         return bare.lstrip("\\\"'"), value[len(bare) :]
 
     def _flag(self, match: re.Match[str]) -> str:
         value = match.group("value")
-        if _PLACEHOLDER.search(value) or _HARMLESS.match(value):
+        if self._already_redacted(value) or _HARMLESS.match(value):
             return match.group(0)
         prefix = match.group(0)[: match.start("value") - match.start(0)]
         return prefix + self._placeholder(rules.ASSIGNMENT, value)
+
+    def _structured(self, text: str) -> str:
+        for pattern in rules.STRUCTURED_PATTERNS:
+
+            def replace(match: re.Match[str]) -> str:
+                whole, secret = match.group(0), match.group("secret")
+                if self._already_redacted(secret) or not secret.strip():
+                    return whole
+                start = match.start("secret") - match.start(0)
+                end = match.end("secret") - match.start(0)
+                # Keep the shape of a block: its indentation and final line break.
+                lead = secret[: len(secret) - len(secret.lstrip())]
+                tail = "\n" if secret.endswith("\n") else ""
+                shown = lead + self._placeholder(rules.ASSIGNMENT, secret.strip()) + tail
+                return whole[:start] + shown + whole[end:]
+
+            text = pattern.sub(replace, text)
+        return text
 
     def _truncated_keys(self, text: str) -> str:
         """Remove key material whose header was cut off, by walking up from the footer."""
@@ -204,6 +244,7 @@ class Redactor:
         if rules.PRIVATE_KEY not in self.disabled:
             text = self._truncated_keys(text)
         if rules.ASSIGNMENT not in self.disabled:
+            text = self._structured(text)
             text = rules.ASSIGNMENT_PATTERN.sub(self._assignment, text)
             text = rules.FLAG_PATTERN.sub(self._flag, text)
         if rules.EMAIL.name not in self.disabled:
@@ -239,14 +280,18 @@ class Redactor:
     # -- final check -------------------------------------------------------
 
     def find_leaks(self, text: str, *, known: bool = True) -> list[str]:
-        """Return the names of rules that still match text meant for sharing."""
+        """Return the names of rules that still match text meant for sharing.
+
+        ``known`` also searches for local values and custom patterns. Those could
+        equal an ordinary word, so they only make sense for free text.
+        """
         leaks = set()
         if known and self._known_pattern is not None and self._known_pattern.search(text):
             leaks.add(rules.KNOWN_VALUE)
         for rule in (*rules.TOKEN_RULES, *rules.CONTEXT_RULES):
             if rule.strong and rule.name not in self.disabled and rule.pattern.search(text):
                 leaks.add(rule.name)
-        for name, pattern in self.custom_rules.items():
+        for name, pattern in self.custom_rules.items() if known else ():
             if any(match.group(0) for match in pattern.finditer(_PLACEHOLDER.sub("", text))):
                 leaks.add(name)
         return sorted(leaks)

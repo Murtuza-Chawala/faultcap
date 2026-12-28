@@ -10,7 +10,11 @@ from pathlib import Path
 from faultcap.privacy.redactor import is_sensitive_name
 
 _MAX_DOTENV_BYTES = 1_000_000
-_DOTENV_LINE = re.compile(r"^\s*(?:export\s+)?(?P<name>[A-Za-z_][\w.\-]*)\s*=\s*(?P<value>.*?)\s*$")
+_DOTENV_ENTRY = re.compile(
+    r"^[ \t]*(?:export[ \t]+)?(?P<name>[A-Za-z_][\w.\-]*)[ \t]*=[ \t]*"
+    r"(?:\"(?P<double>(?:[^\"\\]|\\.)*)\"|'(?P<single>[^']*)'|`(?P<tick>[^`]*)`|(?P<bare>[^\r\n]*))",
+    re.M | re.S,
+)
 
 SENSITIVE_FILES: tuple[str, ...] = (
     ".env",
@@ -55,6 +59,19 @@ def environment_secrets(environment: Mapping[str, str]) -> set[str]:
     return {value for name, value in environment.items() if value and is_sensitive_name(name)}
 
 
+def _dotenv_values(match: re.Match[str]) -> set[str]:
+    """Every way in which common loaders would read the entry."""
+    if (double := match.group("double")) is not None:
+        plain = re.sub(r"\\(.)", r"\1", double, flags=re.S)
+        return {double, plain, double.replace("\\n", "\n")}
+    for group in ("single", "tick"):
+        if (quoted := match.group(group)) is not None:
+            return {quoted}
+    bare = match.group("bare").strip()
+    # An unquoted value may be followed by a comment.
+    return {bare, re.split(r"\s+#", bare, maxsplit=1)[0]}
+
+
 def dotenv_secrets(directories: Iterable[Path]) -> set[str]:
     """Read secret values from .env files next to the project."""
     found: set[str] = set()
@@ -71,19 +88,11 @@ def dotenv_secrets(directories: Iterable[Path]) -> set[str]:
             continue
         for path in candidates:
             try:
-                text = path.read_text(encoding="utf-8", errors="replace")
+                text = path.read_text(encoding="utf-8-sig", errors="replace")
             except OSError:
                 continue
-            for line in text.splitlines():
-                match = _DOTENV_LINE.match(line)
-                if not match or not is_sensitive_name(match.group("name")):
-                    continue
-                value = match.group("value")
-                if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
-                    found.add(value[1:-1])
-                    continue
-                found.add(value)
-                # An unquoted value may be followed by a comment.
-                found.add(re.split(r"\s+#", value, maxsplit=1)[0])
+            for match in _DOTENV_ENTRY.finditer(text):
+                if is_sensitive_name(match.group("name")):
+                    found |= _dotenv_values(match)
     found.discard("")
     return found

@@ -7,15 +7,18 @@ something a secret scanner would report.
 from __future__ import annotations
 
 import base64
+import html
 import json
 import re
 import time
+from pathlib import Path
 from urllib.parse import quote
 
 import pytest
 
 from faultcap.privacy.paths import PathNormaliser
 from faultcap.privacy.redactor import Redactor
+from faultcap.privacy.sources import dotenv_secrets
 
 BODY = "a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8s9T0"
 
@@ -75,6 +78,49 @@ def test_token_shapes_are_removed(redactor: Redactor, name: str, template: str) 
         "redis://:hunter2x@cache:6379/0",
         "\x1b[31mpassword\x1b[0m=\x1b[1mhunter2x\x1b[0m",
         "pass\u200bword=hunter2x",
+        # Several values in one word, one of them already replaced by another rule.
+        "client_secret=hunter2x&refresh_token=" + TOKENS["jwt"],
+        "Password=hunter2x;Proxy=http://u:p@proxy:80;",
+        # HTTP client debug output.
+        r"send: b'GET / HTTP/1.1\r\nAuthorization: Basic hunter2x\r\nAccept: */*\r\n'",
+        r"b'Host: x\r\nCookie: sid=hunter2x\r\n'",
+        'Authorization: Token token="hunter2x"',
+        'Authorization: Digest username="sam", realm="r", response="hunter2x"',
+        "[(b'authorization', b'Basic hunter2x')]",
+        "(b'Set-Cookie', b'session=hunter2x; Path=/')",
+        "{ authorization: [ 'Basic hunter2x' ], 'authorization': ['hunter2x'] }",
+        # Other names.
+        "SMTP_PASS=hunter2x",
+        "db_pass: hunter2x",
+        "tool --pass hunter2x",
+        "APP_KEY=base64:hunter2x",
+        "JWT=hunter2x",
+        "//registry.npmjs.org/:_auth=hunter2x",
+        '{"auths": {"r": {"auth": "hunter2x"}}}',
+        "https://x.blob.core.windows.net/c?sv=1&sig=hunter2x&se=2",
+        "https://s3/x?X-Amz-Signature=hunter2x",
+        # Source lines, as tracebacks quote them.
+        'os.environ["DB_PASSWORD"] = "hunter2x"',
+        'password: str = "hunter2x"',
+        'password: str | None = "hunter2x"',
+        "assert password == 'hunter2x'",
+        "if token != 'hunter2x':",
+        "('password', 'hunter2x')",
+        'password = """a hunter2x"""',
+        # Structured formats.
+        "db:\n  password: |\n    line one\n    hunter2x\n  port: 1",
+        "password: >-\n  hunter2x",
+        "- name: DB_PASSWORD\n  value: hunter2x",
+        '{"name": "DB_PASSWORD", "value": "hunter2x"}',
+        "<password>hunter2x</password>",
+        '"tokens": ["aaaabbbb", "hunter2x"]',
+        "password:" + " " * 40 + "hunter2x",
+        # Values that contain punctuation.
+        "password=ab(hunter2x",
+        "password=ab(hunter2x)",
+        'password="ab(hunter2x"',
+        'tool --password "a b hunter2x"',
+        r"{\"password\": \"ab\\\"hunter2x\"}",
         "password=hunt\u200ber2x",
     ],
 )
@@ -92,6 +138,14 @@ def test_contextual_secrets_are_removed(redactor: Redactor, text: str) -> None:
         "max_tokens=4096",
         "token_count: 12",
         "token = get_token()",
+        "token = get_token(user, 3)",
+        "token = os.environ[name]",
+        "Password: \nTraceback (most recent call last):",
+        '"tokens": [101, 2023, 102]',
+        "tests: pass: 10, fail: 2",
+        "primary_key: id",
+        "2 passed, 1 failed",
+        "the author: Sam",
         "password: None",
         "error: argument --token: expected one argument",
         "npm error peer react@18.2.0 from the root project",
@@ -104,6 +158,23 @@ def test_contextual_secrets_are_removed(redactor: Redactor, text: str) -> None:
 )
 def test_useful_diagnostics_survive(redactor: Redactor, text: str) -> None:
     assert redactor.redact(text) == text
+
+
+@pytest.mark.parametrize("name", TOKENS)
+def test_tokens_after_an_escaped_line_break(redactor: Redactor, name: str) -> None:
+    for text in (repr("creds:\n" + TOKENS[name]), json.dumps("a\r\n" + TOKENS[name])):
+        assert BODY[:16] not in redactor.redact(text)
+        assert TOKENS[name] not in redactor.redact(text)
+
+
+def test_curl_header_keeps_the_url(redactor: Redactor) -> None:
+    text = 'curl -H "Authorization: Basic hunter2x" https://api.example.com/v1'
+    assert redactor.redact(text).endswith('" https://api.example.com/v1')
+
+
+def test_yaml_block_keeps_its_shape(redactor: Redactor) -> None:
+    text = "password: |\n  hunter2x\nport: 1\n"
+    assert redactor.redact(text) == "password: |\n  <redacted:assignment#1>\nport: 1\n"
 
 
 def test_private_keys(redactor: Redactor) -> None:
@@ -135,6 +206,13 @@ class TestKnownValues:
         [
             str,
             lambda value: quote(value, safe=""),
+            quote,
+            lambda value: quote(value, safe="!'()*~"),
+            lambda value: quote(value, safe="").replace("%2F", "%2f").replace("%2B", "%2b"),
+            lambda value: (
+                value.replace(" ", "+").replace("/", "%2F").replace("+staple", "%2Bstaple")
+            ),
+            html.escape,
             lambda value: json.dumps({"k": value}),
             lambda value: base64.b64encode(value.encode()).decode(),
             repr,
@@ -194,12 +272,20 @@ class TestPersonalData:
             r"C:\\Users\\jordan\\app.py",
             "/c/Users/jordan/app.py",
             "file:///home/jordan/app.py",
+            "gcc -I/home/jordan/include",
+            "/var/home/jordan/x",
+            "file:///c%3A/Users/jordan/x",
+            "/System/Volumes/Data/Users/jordan/x",
+            r"C:\Users\Sam jordan\x",
         ],
     )
     def test_other_accounts(self, redactor: Redactor, text: str) -> None:
         result = redactor.redact(text)
         assert "jordan" not in result
         assert "<user>" in result
+
+    def test_own_home_after_an_option(self, redactor: Redactor, paths: PathNormaliser) -> None:
+        assert redactor.redact(f"gcc -I{paths.home}/include") == "gcc -I~/include"
 
     def test_names_and_email(self, redactor: Redactor) -> None:
         result = redactor.redact("casey@casey-laptop: mail sam.smith@example.com")
@@ -252,3 +338,24 @@ def test_hostile_input_finishes_quickly(redactor: Redactor, text: str) -> None:
     start = time.perf_counter()
     redactor.redact(text)
     assert time.perf_counter() - start < 20
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        'API_SECRET="qwertyuiop9" # prod key',
+        "\ufeffAPI_SECRET=qwertyuiop9",
+        "API_SECRET=qwertyuiop9  # note",
+        "export API_SECRET = 'qwertyuiop9'",
+        "A=1\r\nAPI_SECRET=qwertyuiop9\r\n",
+        "API_SECRET=`qwertyuiop9`",
+    ],
+)
+def test_dotenv_values(tmp_path: Path, content: str) -> None:
+    (tmp_path / ".env").write_bytes(content.encode())
+    assert "qwertyuiop9" in dotenv_secrets([tmp_path])
+
+
+def test_dotenv_multi_line_value(tmp_path: Path) -> None:
+    (tmp_path / ".env").write_text('SIGNING_KEY="first line\nsecond line"\nB=2\n', encoding="utf-8")
+    assert "first line\nsecond line" in dotenv_secrets([tmp_path])
