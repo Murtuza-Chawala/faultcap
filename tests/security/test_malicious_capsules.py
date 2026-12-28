@@ -203,6 +203,8 @@ def test_manifest(changes: dict[str, object], message: str) -> None:
         lambda report: report["command"].update(argv=[]),
         lambda report: report["command"].update(argv="python app.py"),
         lambda report: report["command"].update(duration_ms=-1),
+        lambda report: report["command"].update(duration_ms=10**400),
+        lambda report: report["command"].update(exit_code=10**400),
         lambda report: report.update(id="../../x"),
         lambda report: report.update(note="x" * 100_000),
         lambda report: report.update(

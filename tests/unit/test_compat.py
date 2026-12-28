@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import time
 from pathlib import Path
 
 import pytest
@@ -179,6 +181,58 @@ def test_environment(check, monkeypatch: pytest.MonkeyPatch) -> None:  # type: i
     assert "slow-local-value" not in str(found["MODE"])
     assert found["REGION"].level is Level.MAJOR
     assert found["NODE_ENV"].level is Level.MINOR
+
+
+@pytest.mark.parametrize(
+    "program",
+    [
+        r"\\attacker.example\share\x.exe",
+        "//attacker.example/share/x",
+        "/usr/bin/python",
+        "../x",
+        "C:\\x.exe",
+    ],
+)
+def test_paths_outside_the_project_are_not_even_looked_at(  # type: ignore[no-untyped-def]
+    check, monkeypatch: pytest.MonkeyPatch, program: str
+) -> None:
+    """On Windows, looking at a network path would send credentials to its server."""
+    if program[0] in "\\C" and os.name != "nt":
+        pytest.skip("an ordinary file name on this system")
+    looked_at: list[str] = []
+    original = Path.is_file
+
+    def is_file(self: Path) -> bool:
+        looked_at.append(str(self))
+        return original(self)
+
+    monkeypatch.setattr(Path, "is_file", is_file)
+    command = make_report().command
+    assert command is not None
+    found = check(make_report(command=command.model_copy(update={"argv": [program]})))
+    assert found["Program"].level is Level.UNKNOWN
+    assert not [path for path in looked_at if Path(path).name == Path(program).name]
+
+
+def test_a_program_inside_the_project(check, project: Path) -> None:  # type: ignore[no-untyped-def]
+    (project / "tool.exe").write_text("", encoding="utf-8")
+    command = make_report().command
+    assert command is not None
+    for program, level in (("./tool.exe", Level.MATCH), ("./other", Level.BLOCKER)):
+        report = make_report(command=command.model_copy(update={"argv": [program]}))
+        assert check(report)["Program"].level is level
+
+
+def test_a_large_report_is_assessed_quickly(check) -> None:  # type: ignore[no-untyped-def]
+    failure = make_report().fingerprint
+    assert failure is not None
+    report = make_report(
+        fingerprint=failure.model_copy(update={"location": ["\u0130" * 8000] * 50}),
+        dependencies=[dependency(f"p{number}", "1") for number in range(5000)],
+    )
+    started = time.monotonic()
+    check(report)
+    assert time.monotonic() - started < 10
 
 
 @pytest.mark.parametrize(

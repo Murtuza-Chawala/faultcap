@@ -20,7 +20,7 @@ from faultcap.core.capture import runtime_label
 from faultcap.core.session import Session
 from faultcap.privacy.paths import USER
 from faultcap.privacy.redactor import has_placeholder
-from faultcap.schema import Dependency, Report
+from faultcap.schema import Report
 
 
 class Level(StrEnum):
@@ -241,13 +241,33 @@ def _check_command(report: Report, session: Session) -> Iterator[Check]:
     if Path(program).name == program:
         found = find_tool(program) is not None
     else:
-        found = any((cwd / (program + suffix)).is_file() for suffix in ("", ".exe", ".cmd"))
+        path = _inside(session.project, cwd, program)
+        if path is None:
+            # Even looking at a path such as \\\\server\\share would contact that server.
+            yield Check(
+                "Program",
+                Level.UNKNOWN,
+                command.argv[0],
+                "not checked",
+                "It is outside this project, and a report's paths are not trusted.",
+            )
+            return
+        found = any(path.with_name(path.name + suffix).is_file() for suffix in ("", ".exe", ".cmd"))
     if found:
         yield Check("Program", Level.MATCH, command.argv[0], "found")
     else:
         yield Check(
             "Program", Level.BLOCKER, command.argv[0], "not found", "Install it or add it to PATH."
         )
+
+
+def _inside(project: Path, cwd: Path, program: str) -> Path | None:
+    """Join a path from a report by text alone, and only if it stays in the project."""
+    root = os.path.normpath(project)
+    path = os.path.normpath(os.path.join(cwd, program))  # noqa: PTH118 - no file access
+    if not os.path.normcase(path).startswith(os.path.normcase(root) + os.sep):
+        return None
+    return Path(path)
 
 
 def _collect_here(report: Report, session: Session) -> Collected:
@@ -295,28 +315,26 @@ def _check_runtimes(report: Report, local: Collected) -> Iterator[Check]:
         yield Check(label, level, captured.version, found.version, explanation)
 
 
-def _in_failure(item: Dependency, report: Report) -> bool:
-    """Whether the package appears in the captured stack."""
-    if report.fingerprint is None:
-        return False
-    names = {item.name.lower(), item.name.lower().replace("-", "_")}
-    return any(
-        location.lower().startswith(f"{name}/")
-        for location in report.fingerprint.location
-        for name in names
-    )
+def _packages_in_failure(report: Report) -> set[str]:
+    """Names of packages in the captured stack: ``rich/console.py`` or ``@a/b/x.js``."""
+    found = set()
+    for location in report.fingerprint.location if report.fingerprint else []:
+        parts = location[:600].lower().split("/")
+        found.add("/".join(parts[:2]) if parts[0].startswith("@") else parts[0])
+    return found
 
 
 def _check_dependencies(report: Report, local: Collected) -> Iterator[Check]:
     here = {(item.ecosystem, item.name): item.version for item in local.dependencies}
     captured = [item for item in report.dependencies if item.version is not None]
+    in_failure = _packages_in_failure(report)
     minor: list[str] = []
     missing_indirect: list[str] = []
     matched = 0
     for item in captured:
         version = item.version or ""
         found = here.get((item.ecosystem, item.name))
-        involved = _in_failure(item, report)
+        involved = bool({item.name.lower(), item.name.lower().replace("-", "_")} & in_failure)
         if found == version:
             matched += 1
         elif found is None and (item.direct or involved):

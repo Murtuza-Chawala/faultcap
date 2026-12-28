@@ -13,11 +13,14 @@
           "type": "array"
         },
         "duration_ms": {
+          "maximum": 9007199254740992,
           "minimum": 0,
           "title": "Duration Ms",
           "type": "integer"
         },
         "exit_code": {
+          "maximum": 4294967296,
+          "minimum": -2147483648,
           "title": "Exit Code",
           "type": "integer"
         },
@@ -182,6 +185,8 @@
         "exit_code": {
           "anyOf": [
             {
+              "maximum": 4294967296,
+              "minimum": -2147483648,
               "type": "integer"
             },
             {
@@ -243,12 +248,14 @@
         },
         "modified_files": {
           "default": 0,
+          "maximum": 9007199254740992,
           "minimum": 0,
           "title": "Modified Files",
           "type": "integer"
         },
         "untracked_files": {
           "default": 0,
+          "maximum": 9007199254740992,
           "minimum": 0,
           "title": "Untracked Files",
           "type": "integer"
@@ -350,6 +357,7 @@
         "guarded_values": {
           "default": 0,
           "description": "Local secret values searched for. The values are never stored",
+          "maximum": 9007199254740992,
           "minimum": 0,
           "title": "Guarded Values",
           "type": "integer"
@@ -443,6 +451,7 @@
     "StreamInfo": {
       "properties": {
         "total_bytes": {
+          "maximum": 9007199254740992,
           "minimum": 0,
           "title": "Total Bytes",
           "type": "integer"

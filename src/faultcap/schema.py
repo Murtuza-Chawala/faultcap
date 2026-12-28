@@ -15,6 +15,9 @@ SCHEMA_VERSION = 1
 
 Short = Annotated[str, Field(max_length=512)]
 Medium = Annotated[str, Field(max_length=8192)]
+# JSON allows integers of any size, which later arithmetic does not.
+Count = Annotated[int, Field(ge=0, le=2**53)]
+ExitCode = Annotated[int, Field(ge=-(2**31), le=2**32)]
 
 
 class Model(BaseModel):
@@ -53,8 +56,8 @@ class FileDigest(Model):
 class GitInfo(Model):
     commit: Annotated[str, Field(pattern=r"^[0-9a-f]{40}([0-9a-f]{24})?$")]
     branch: Short | None = None
-    modified_files: Annotated[int, Field(ge=0)] = 0
-    untracked_files: Annotated[int, Field(ge=0)] = 0
+    modified_files: Count = 0
+    untracked_files: Count = 0
 
     @property
     def dirty(self) -> bool:
@@ -70,17 +73,17 @@ class EnvVar(Model):
 
 
 class StreamInfo(Model):
-    total_bytes: Annotated[int, Field(ge=0)]
+    total_bytes: Count
     truncated: bool = False
 
 
 class CommandInfo(Model):
     argv: Annotated[list[Medium], Field(min_length=1, max_length=2000)]
     working_directory: Medium = Field(description="Relative to the project root")
-    exit_code: int
+    exit_code: ExitCode
     signal: Short | None = None
     timed_out: bool = False
-    duration_ms: Annotated[int, Field(ge=0)]
+    duration_ms: Count
     stdout: StreamInfo
     stderr: StreamInfo
 
@@ -92,13 +95,13 @@ class Fingerprint(Model):
     error_type: Short | None = None
     message: Medium = ""
     location: Annotated[list[Medium], Field(max_length=200)] = []
-    exit_code: int | None = None
+    exit_code: ExitCode | None = None
     digest: Annotated[str, Field(pattern=r"^[0-9a-f]{16}$")]
 
 
 class PrivacyInfo(Model):
     redactions: dict[Short, int] = Field(default={}, description="Occurrences replaced, per rule")
-    guarded_values: Annotated[int, Field(ge=0)] = Field(
+    guarded_values: Count = Field(
         default=0, description="Local secret values searched for. The values are never stored"
     )
     disabled_rules: list[Short] = []

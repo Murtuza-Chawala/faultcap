@@ -15,11 +15,17 @@ def to_json(capsule: Capsule) -> str:
 
 
 def _escape(text: str) -> str:
-    """Make text literal in Markdown, including mentions and issue references."""
+    """Make text literal in Markdown, including links, mentions and issue references."""
     text = " ".join(text.split())
     text = re.sub(r"([\\`*_{}\[\]()<>#+!|~$&])", r"\\\1", text)
-    # A zero-width joiner would hide in copied text, so use an entity instead.
-    return text.replace("@", "&#64;")
+    # GitHub looks for these after rendering, where a backslash is already gone. An
+    # empty comment splits the text without being visible or ending up in a copy.
+    return re.sub(r"(@|#|://|www(?=\.))", r"\1<!-- -->", text)
+
+
+def _cell(text: str) -> str:
+    """Tables are the one place where a pipe needs escaping, even inside code."""
+    return text.replace("|", "\\|")
 
 
 def _code(text: str) -> str:
@@ -79,7 +85,7 @@ def to_markdown(capsule: Capsule, *, output_lines: int | None = OUTPUT_LINES) ->
     if command:
         parts += [
             _block(format_command(command.argv), "sh"),
-            f"{describe_result(report)}.",
+            f"{_escape(describe_result(report))}.",
         ]
     if report.reproduction:
         steps = "\n".join(
@@ -121,16 +127,13 @@ def to_markdown(capsule: Capsule, *, output_lines: int | None = OUTPUT_LINES) ->
     if report.git:
         changes = f", {report.git.modified_files} changed file(s)" if report.git.dirty else ""
         rows.append(("Commit", report.git.commit + changes))
-    rows = [(_escape(label), value) for label, value in rows]
+    rows = [(_escape(label), value) for label, value in rows]  # escapes pipes as well
     for item in report.environment:
-        rows.append((_code(item.name), item.value or ("set" if item.present else "not set")))
+        rows.append((_cell(_code(item.name)), item.value or ("set" if item.present else "not set")))
     parts.append("### Environment")
     parts.append(
         "| | |\n|---|---|\n"
-        # Tables are the one place where a pipe needs escaping inside code.
-        + "\n".join(
-            f"| {label} | {_code(value).replace('|', chr(92) + '|')} |" for label, value in rows
-        )
+        + "\n".join(f"| {label} | {_cell(_code(value))} |" for label, value in rows)
     )
     direct = [item for item in report.dependencies if item.direct]
     if report.dependencies:
