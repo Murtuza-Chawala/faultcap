@@ -55,6 +55,85 @@ def test_malformed_shared_tail_does_not_crash() -> None:
     assert fingerprint("", output, 1).kind == "generic"
 
 
+def test_unrelated_trace_after_uncaught_exception_keeps_original_fingerprint() -> None:
+    other = """java.lang.RuntimeException: logged independently
+    at Worker.run(Worker.java:42)
+Caused by: java.io.IOException: different problem
+    at Worker.read(Worker.java:10)
+"""
+    expected = fingerprint("", NESTED, 1)
+    for separator in ("", "\n", "worker logged another exception\n"):
+        actual = fingerprint("", NESTED + separator + other, 1)
+        assert actual.digest == expected.digest
+        assert actual.error_type == "java.lang.IllegalArgumentException"
+
+
+def test_multiline_exception_message_and_nested_cause() -> None:
+    output = """Exception in thread "main" java.lang.RuntimeException: first line
+outer explanation
+    at Example.main(Example.java:2)
+Caused by: java.lang.IllegalArgumentException: inner line
+second line
+
+config.value: missing
+fifth line
+    at Example.work(Example.java:1)
+    ... 1 more
+"""
+    found = fingerprint("", output, 1)
+    assert found.error_type == "java.lang.IllegalArgumentException"
+    assert found.message == "inner line\nsecond line\n\nconfig.value: missing\nfifth line"
+    assert found.location == ["Example.java:Example.work", "Example.java:Example.main"]
+    assert (
+        fingerprint("", output.replace("second line", "different detail"), 1).digest != found.digest
+    )
+
+
+def test_crlf_jvm_output_has_the_same_fingerprint() -> None:
+    assert (
+        fingerprint("", NESTED.replace("\n", "\r\n"), 1).digest == fingerprint("", NESTED, 1).digest
+    )
+
+
+def test_suppressed_trace_does_not_pollute_root_or_cause() -> None:
+    output = """Exception in thread "main" java.lang.RuntimeException: root
+    at Example.main(Example.java:2)
+    Suppressed: java.io.IOException: suppressed first line
+suppressed continuation
+        at Closeable.close(Closeable.java:14)
+    Caused by: java.lang.IllegalStateException: suppressed nested
+        at Closeable.shutdown(Closeable.java:10)
+Caused by: java.lang.IllegalArgumentException: actual failure
+    at Example.work(Example.java:1)
+    ... 1 more
+    Suppressed: java.io.IOException: another suppressed
+        at Other.close(Other.java:22)
+"""
+    found = fingerprint("", output, 1)
+    assert found.error_type == "java.lang.IllegalArgumentException"
+    assert found.message == "actual failure"
+    assert found.location == ["Example.java:Example.work", "Example.java:Example.main"]
+    unrelated = "java.lang.IllegalStateException: unrelated\n    at Other.run(Other.java:9)\n"
+    assert fingerprint("", output + unrelated, 1).digest == found.digest
+
+
+def test_suppressed_trace_with_tabs_does_not_pollute_primary_frames() -> None:
+    output = (
+        'Exception in thread "main" java.lang.RuntimeException: root\n'
+        "\tat Example.main(Example.java:2)\n"
+        "\tSuppressed: java.io.IOException: suppressed\n"
+        "\t\tat Closeable.close(Closeable.java:14)\n"
+        "\t\t... 1 more\n"
+        "\tCaused by: java.lang.IllegalStateException: suppressed nested\n"
+        "\t\tat Closeable.shutdown(Closeable.java:10)\n"
+        "java.lang.AssertionError: unrelated\n"
+        "\tat Other.run(Other.java:9)\n"
+    )
+    found = fingerprint("", output, 1)
+    assert found.message == "root"
+    assert found.location == ["Example.java:Example.main"]
+
+
 def test_java_runtime_version(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from faultcap.adapters import java
     from faultcap.adapters.base import Target
