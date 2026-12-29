@@ -90,6 +90,99 @@ class TestRun:
         assert (result.returncode, result.stdout.strip()) == (0, "fine")
         assert list(project.glob("*.fcap")) == []
 
+    def test_simple_run_skips_the_full_cli(self, project: Path) -> None:
+        # No faultcap.toml means the default config is also dependency-free.
+        (project / "faultcap.toml").unlink()
+        driver = """
+import runpy, sys
+try:
+    runpy.run_module("faultcap", run_name="__main__")
+except SystemExit as error:
+    assert error.code == 0
+assert "typer" not in sys.modules
+assert "pydantic" not in sys.modules
+"""
+        result = subprocess.run(
+            [sys.executable, "-c", driver, "run", "--", sys.executable, "-c", "print('fine')"],
+            cwd=project,
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+        assert (result.returncode, result.stdout.strip()) == (0, "fine"), result.stderr
+        assert result.stderr.strip() == "faultcap: the command succeeded, so no report was written"
+        assert not list(project.glob("*.fcap"))
+
+    def test_simple_run_keeps_the_child_arguments_and_output(self, cli: Cli) -> None:
+        code = "import sys; print(repr(sys.argv[1:])); print('stderr', file=sys.stderr)"
+        for extra in (("--help", "--", "", "a b", "--note"), ("-q",), ()):
+            command = (sys.executable, "-c", code, *extra)
+            fast = cli("run", "--", *command)
+            full = cli("run", *command)
+            assert (fast.returncode, fast.stdout, fast.stderr) == (
+                full.returncode,
+                full.stdout,
+                full.stderr,
+            )
+            assert fast.returncode == 0
+
+    def test_simple_run_writes_a_failure_report_once(self, cli: Cli, project: Path) -> None:
+        code = "from pathlib import Path; p=Path('count'); p.write_text((p.read_text() if p.exists() else '')+'x'); raise SystemExit(42)"
+        result = cli("run", "--", sys.executable, "-c", code)
+        assert result.returncode == 42
+        assert (project / "count").read_text(encoding="utf-8") == "x"
+        (path,) = project.glob("*.fcap")
+        report = read_capsule(path).report
+        assert report.command is not None
+        assert report.command.exit_code == 42
+
+    def test_simple_run_respects_configured_privacy_preview(self, cli: Cli, project: Path) -> None:
+        (project / "faultcap.toml").write_text("[privacy]\npreview=true\n", encoding="utf-8")
+        command = ("run", "--", sys.executable, "-c", "raise SystemExit(42)")
+        declined = cli(*command)
+        assert declined.returncode == 42
+        assert "No report was written" in declined.stderr
+        assert not list(project.glob("*.fcap"))
+        accepted = cli(*command, stdin="y\n")
+        assert accepted.returncode == 42
+        assert len(list(project.glob("*.fcap"))) == 1
+
+    def test_shell_completion_does_not_run_the_child(self, project: Path) -> None:
+        driver = """
+import sys
+sys.argv[0] = "faultcap"
+from faultcap.cli.app import main
+main()
+"""
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                driver,
+                "run",
+                "--",
+                sys.executable,
+                "-c",
+                "from pathlib import Path; Path('ran').touch()",
+            ],
+            cwd=project,
+            capture_output=True,
+            env={**os.environ, "_FAULTCAP_COMPLETE": "bash_source"},
+            timeout=60,
+        )
+        assert not (project / "ran").exists()
+        assert b"command succeeded" not in result.stderr
+
+    def test_simple_run_preserves_missing_command_error(self, cli: Cli) -> None:
+        fast = cli("run", "--", "no-such-command-here")
+        full = cli("run", "no-such-command-here")
+        assert (fast.returncode, fast.stdout, fast.stderr) == (
+            full.returncode,
+            full.stdout,
+            full.stderr,
+        )
+        assert fast.returncode == 127
+
     def test_always(self, cli: Cli, project: Path) -> None:
         assert cli("run", "--always", "-o", "a", "--", sys.executable, "-c", "").returncode == 0
         report = read_capsule(project / "a.fcap").report

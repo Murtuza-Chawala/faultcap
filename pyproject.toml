@@ -41,7 +41,7 @@ Changelog = "https://github.com/wolf32b/faultcap/blob/main/CHANGELOG.md"
 Issues = "https://github.com/wolf32b/faultcap/issues"
 
 [project.scripts]
-faultcap = "faultcap.cli.app:main"
+faultcap = "faultcap.cli.entrypoint:main"
 
 [dependency-groups]
 dev = [
