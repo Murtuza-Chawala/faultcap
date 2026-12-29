@@ -12,7 +12,18 @@ from faultcap.config import CONFIG_NAME
 if TYPE_CHECKING:
     from faultcap.schema import FileDigest
 
-_MARKERS = (CONFIG_NAME, ".git", "pyproject.toml", "package.json", "setup.py", "requirements.txt")
+_MARKERS = (
+    CONFIG_NAME,
+    ".git",
+    "pyproject.toml",
+    "package.json",
+    "setup.py",
+    "requirements.txt",
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "gradle.lockfile",
+)
 _MAX_MANIFEST_BYTES = 50_000_000
 
 
