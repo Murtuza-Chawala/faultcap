@@ -23,6 +23,10 @@ For Rust, Faultcap records the names and digests of `Cargo.toml`, `Cargo.lock`, 
 and `rust-toolchain` in the project root when present. It skips the compiler version check when a
 toolchain file is present in the working directory or a parent. It does not run Cargo or list crates.
 
+For Java and Kotlin, Faultcap records the installed Java version and names and digests of
+`pom.xml`, `build.gradle`, `build.gradle.kts` and `gradle.lockfile` in the project root when present.
+It does not run Maven or Gradle, list JVM dependencies or pass extra JVM options to the version probe.
+
 It never contains source files, diffs, names of changed files, the Git remote, the names of other
 environment variables, your IP address or a hardware identifier. A traceback does quote the source
 lines it passes through.
