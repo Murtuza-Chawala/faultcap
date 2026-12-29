@@ -15,6 +15,9 @@ _HEADER = re.compile(
 )
 _CAUSE = re.compile(r"^Caused by: (?P<type>[\w.$]+)(?:: (?P<message>.*))?$")
 _FRAME = re.compile(r"^(?:\t| {4})at (?P<method>[^()]+)\((?P<file>[^()]+)\)$")
+# JVM-generated lambda class counters and decimal (Java 8) or hex (hidden class)
+# suffixes can differ between runs. Remove these before splitting off module/loader prefixes.
+_LAMBDA = re.compile(r"\$\$Lambda(?:\$\d+)?(?:/(?:\d+|0x[0-9a-fA-F]+))?(?=\.)")
 _MORE = re.compile(r"^(?:\t| {4})\.\.\. (?P<count>\d+) more$")
 _SUPPRESSED = re.compile(r"^(?:\t| {4})+Suppressed: ")
 _SUPPRESSED_CAUSE = re.compile(r"^(?:\t| {4})+Caused by: ")
@@ -27,7 +30,7 @@ def _frame(line: str) -> str | None:
     match = _FRAME.match(line)
     if match is None:
         return None
-    method = match.group("method").rsplit("/", 1)[-1]
+    method = _LAMBDA.sub("$$Lambda", match.group("method")).rsplit("/", 1)[-1]
     file = re.sub(r":\d+$", "", match.group("file"))
     return f"{file}:{method}"
 

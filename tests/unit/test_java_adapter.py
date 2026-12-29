@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from faultcap.core.fingerprint import fingerprint
+from faultcap.core.fingerprint import Outcome, compare, fingerprint
 
 JAVA = 'Exception in thread "main" java.lang.IllegalStateException: outer failure\n\tat Broken.outer(Broken.java:8)\n\tat Broken.main(Broken.java:12)\nCaused by: java.lang.IllegalArgumentException: leaf failure\n\tat Broken.inner(Broken.java:3)\n\tat Broken.outer(Broken.java:6)\n\tat Broken.main(Broken.java:12)\n\tat java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103)\n\tat java.base/java.lang.reflect.Method.invoke(Method.java:580)\n\tat jdk.compiler/com.sun.tools.javac.launcher.Main.execute(Main.java:484)\n\tat jdk.compiler/com.sun.tools.javac.launcher.Main.run(Main.java:208)\n\tat jdk.compiler/com.sun.tools.javac.launcher.Main.main(Main.java:135)\n'
 NESTED = """Exception in thread "main" java.lang.IllegalStateException: outer
@@ -37,6 +37,43 @@ def test_real_java_traceback() -> None:
     assert (
         fingerprint("", JAVA.replace("leaf failure", "another failure"), 1).digest != found.digest
     )
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        ("Example$$Lambda$1/791452441.run", "Example$$Lambda$17/150118530.run"),
+        (
+            "app/my.module@1.0/pkg.Example$$Lambda$1/0x0000000100a01000.run",
+            "app/my.module@1.0/pkg.Example$$Lambda$2/0x0000000200a02000.run",
+        ),
+        (
+            "app//Example$$Lambda/0x0000000100a01000.run",
+            "app//Example$$Lambda/0x0000000200a02000.run",
+        ),
+    ],
+)
+def test_lambda_frames_have_stable_location(first: str, second: str) -> None:
+    output = (
+        'Exception in thread "main" java.lang.IllegalStateException: lambda failure\n'
+        "    at Example.fail(Example.java:3)\n"
+        f"    at {first}(Unknown Source)\n"
+        "    at java.base/java.lang.Thread.run(Thread.java:100)\n"
+    )
+    expected = fingerprint("", output, 1)
+    actual = fingerprint("", output.replace(first, second), 1)
+    owner = "pkg.Example" if "pkg.Example" in first else "Example"
+    assert expected.location == [
+        "Example.java:Example.fail",
+        f"Unknown Source:{owner}$$Lambda.run",
+        "Thread.java:java.lang.Thread.run",
+    ]
+    assert actual.digest == expected.digest
+    assert compare(expected, actual)[0] == Outcome.REPRODUCED
+    different_class = fingerprint(
+        "", output.replace(first, first.replace("Example$$", "Other$$")), 1
+    )
+    assert different_class.digest != expected.digest
 
 
 def test_nested_java_traceback() -> None:
