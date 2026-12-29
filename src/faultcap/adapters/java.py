@@ -16,6 +16,11 @@ _HEADER = re.compile(
 _CAUSE = re.compile(r"^Caused by: (?P<type>[\w.$]+)(?:: (?P<message>.*))?$")
 _FRAME = re.compile(r"^(?:\t| {4})at (?P<method>[^()]+)\((?P<file>[^()]+)\)$")
 _MORE = re.compile(r"^(?:\t| {4})\.\.\. (?P<count>\d+) more$")
+_SUPPRESSED = re.compile(r"^(?:\t| {4})+Suppressed: ")
+_SUPPRESSED_CAUSE = re.compile(r"^(?:\t| {4})+Caused by: ")
+_SUPPRESSED_BODY = re.compile(r"^(?:\t| {4}){2,}(?:at |\.\.\. |\[CIRCULAR REFERENCE:)")
+# printStackTrace() without an uncaught-exception header starts with the exception class itself.
+_OTHER_TRACE = re.compile(r"^(?:[\w$]+\.)*[\w$]*(?:Exception|Error|Throwable)(?::|$)")
 
 
 def _frame(line: str) -> str | None:
@@ -55,18 +60,45 @@ class JavaAdapter:
 
     def parse_failure(self, stdout: str, stderr: str) -> ParsedFailure | None:
         for text in (stderr, stdout):
-            headers = list(_HEADER.finditer(text))
+            lines = text.splitlines()
+            headers = [
+                (index, match)
+                for index, line in enumerate(lines)
+                if (match := _HEADER.fullmatch(line))
+            ]
             if not headers:
                 continue
-            error = headers[-1]
+            index, error = headers[-1]
+            message = [error.group("message") or ""]
             frames: list[str] = []
             parent: list[str] = []
-            for line in text[error.end() :].splitlines():
+            body_started = False
+            suppressed = False
+            suppressed_body = False
+            for line in lines[index + 1 :]:
                 if cause := _CAUSE.match(line):
                     parent, frames = frames, []
                     error = cause
+                    message = [error.group("message") or ""]
+                    body_started = suppressed = False
+                elif _SUPPRESSED.match(line) or (suppressed and _SUPPRESSED_CAUSE.match(line)):
+                    # A suppressed error (and any nested causes) is not the primary cause.
+                    suppressed = body_started = True
+                    suppressed_body = False
+                elif suppressed:
+                    if _SUPPRESSED_BODY.match(line):
+                        suppressed_body = True
+                    elif (
+                        suppressed_body
+                        or _frame(line)
+                        or _MORE.match(line)
+                        or _OTHER_TRACE.match(line)
+                    ):
+                        break
+                    # Before suppressed frames arrive, a message may span several lines.
                 elif label := _frame(line):
                     frames.append(label)
+                    body_started = True
                 elif more := _MORE.match(line):
                     raw_count = more.group("count")
                     if len(raw_count) > 6:
@@ -76,8 +108,13 @@ class JavaAdapter:
                         return None
                     if count:
                         frames.extend(parent[-count:])
+                    body_started = True
+                elif body_started or _OTHER_TRACE.match(line):
+                    # Once the stack has started, unrelated logs and standalone traces end it.
+                    break
+                else:
+                    # The exception constructor's message can include newlines, even blank ones.
+                    message.append(line)
             if frames:
-                return ParsedFailure(
-                    "java", error.group("type"), error.group("message") or "", frames[:50]
-                )
+                return ParsedFailure("java", error.group("type"), "\n".join(message), frames[:50])
         return None
