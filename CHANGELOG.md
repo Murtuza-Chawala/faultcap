@@ -5,6 +5,10 @@ breaking changes, which are listed here.
 
 ## Unreleased
 
+- Recognise Java and Kotlin JVM stack traces, including nested causes. Record the Java version
+  and compare Maven and Gradle manifests by digest.
+- `faultcap run -- COMMAND`, without options, starts faster.
+
 ## 0.1.2 - 2026-12-29
 
 - Faultcap is now on PyPI: `pipx install faultcap`.
