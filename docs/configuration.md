@@ -4,8 +4,8 @@ Faultcap works without configuration. To change something for a whole project, r
 in its root and commit the resulting `faultcap.toml`. `faultcap config` shows the settings in effect.
 
 The project root is the nearest parent directory with a `faultcap.toml`, `.git`, `pyproject.toml`,
-`package.json`, `setup.py` or `requirements.txt`. In a monorepo, a `faultcap.toml` in a package makes
-that package the root.
+`package.json`, `setup.py`, `requirements.txt`, `pom.xml`, `build.gradle`, `build.gradle.kts` or
+`gradle.lockfile`. In a monorepo, a `faultcap.toml` in a package makes that package the root.
 
 ## `[collect]`
 
