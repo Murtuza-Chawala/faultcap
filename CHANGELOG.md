@@ -5,6 +5,8 @@ breaking changes, which are listed here.
 
 ## Unreleased
 
+- `faultcap diff` compares two reports: which conditions differ, and whether they contain the same
+  failure.
 - Recognise Rust panics and compiler errors with codes such as `E0308`. Record the `rustc` version
   when no toolchain file applies and compare Cargo and Rust toolchain files by digest.
 
