@@ -579,6 +579,9 @@ def test_ctrl_c_reaches_a_command_with_a_time_limit(project: Path) -> None:
         deadline = time.monotonic() + 30
         while not (project / "started").exists() and time.monotonic() < deadline:
             time.sleep(0.05)
+        assert (project / "started").exists()
+        interrupted = time.monotonic()
         process.send_signal(signal.SIGINT)
         assert process.wait(20) == 130
-    assert (project / "cleaned-up").exists()
+        seconds = time.monotonic() - interrupted
+    assert (project / "cleaned-up").exists(), f"stopped after {seconds:.1f} s"
