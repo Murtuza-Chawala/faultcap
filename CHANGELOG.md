@@ -3,6 +3,14 @@
 This project follows [Semantic Versioning](https://semver.org). Before 1.0, minor versions may contain
 breaking changes, which are listed here.
 
+## 0.1.1 - 2026-12-29
+
+- Fixed: paths were redacted as secrets when Faultcap was started from a shell that exports `PWD` or
+  `OLDPWD`, such as bash or zsh after `cd`. `verify` could then report blockers that did not exist,
+  and `replay` could ask for a command it already had. Nothing was leaked. Reports made with 0.1.0
+  that show this need to be made again.
+- The source package now includes `AUTHORS.md`.
+
 ## 0.1.0 - 2026-12-29
 
 First public release.

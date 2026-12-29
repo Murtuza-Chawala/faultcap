@@ -318,6 +318,15 @@ class TestVerify:
         assert levels["Operating system"] == "match"
         assert levels["Source code"] == "unknown"
 
+    def test_after_changing_folder_in_a_shell(self, cli: Cli, broken: Path, project: Path) -> None:
+        """Shells export PWD and OLDPWD, which must not turn paths into secrets."""
+        interpreter = Path(sys.executable)
+        shell = {"PWD": str(project), "OLDPWD": str(interpreter.parent)}
+        cli("run", "-o", "r", "--", str(interpreter), str(broken), env=shell)
+        assert "<redacted" not in members(project / "r.fcap")
+        result = cli("verify", "r.fcap", env=shell)
+        assert result.returncode == 0, result.stdout
+
     def test_blocked(self, cli: Cli, project: Path) -> None:
         path = craft(project / "a.fcap", ["no-such-tool", "--token", "<redacted:assignment#1>"])
         result = cli("verify", str(path))
