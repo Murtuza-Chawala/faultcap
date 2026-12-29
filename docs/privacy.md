@@ -23,6 +23,10 @@ For Rust, Faultcap records the names and digests of `Cargo.toml`, `Cargo.lock`, 
 and `rust-toolchain` in the project root when present. It skips the compiler version check when a
 toolchain file is present in the working directory or a parent. It does not run Cargo or list crates.
 
+For Go, Faultcap records the names and digests of `go.mod` and `go.sum` in the project root when
+present. It queries only `go version` with automatic toolchain downloads disabled. It does not list
+modules or download dependencies.
+
 It never contains source files, diffs, names of changed files, the Git remote, the names of other
 environment variables, your IP address or a hardware identifier. A traceback does quote the source
 lines it passes through.
