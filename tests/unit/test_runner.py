@@ -205,7 +205,8 @@ def test_ctrl_c_while_starting_does_not_leave_the_command_running(
             timeout=timeout,
         )
     try:
-        assert started[0].poll() is not None
+        # Killing takes effect a moment later. Left alone, the command would run for a minute.
+        started[0].wait(15)
     finally:
         started[0].kill()
     assert signal.getsignal(signal.SIGINT) is before
