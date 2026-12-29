@@ -3,6 +3,11 @@
 This project follows [Semantic Versioning](https://semver.org). Before 1.0, minor versions may contain
 breaking changes, which are listed here.
 
+## Unreleased
+
+- Recognise Rust panics and compiler errors with codes such as `E0308`. Record the `rustc` version
+  when no toolchain file applies and compare Cargo and Rust toolchain files by digest.
+
 ## 0.1.1 - 2026-12-29
 
 - Fixed: paths were redacted as secrets when Faultcap was started from a shell that exports `PWD` or
