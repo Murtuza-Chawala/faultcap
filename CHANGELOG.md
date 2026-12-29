@@ -9,6 +9,8 @@ breaking changes, which are listed here.
   failure.
 - Recognise Rust panics and compiler errors with codes such as `E0308`. Record the `rustc` version
   when no toolchain file applies and compare Cargo and Rust toolchain files by digest.
+- Recognise Go panics and failed test diagnostics, record the local Go version, and compare
+  Go module files by digest.
 
 ## 0.1.1 - 2026-12-29
 
