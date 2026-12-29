@@ -14,14 +14,16 @@ def test_cli_captures_stable_go_panic(tmp_path: Path) -> None:
     fingerprints = []
     # A stand-in emits the shape of go run's actual stderr without a Go
     # dependency or any project/network operations.
-    for index, goroutine in enumerate(("1", "47")):
+    for index, (goroutine, state) in enumerate(
+        (("1", "running"), ("47", "running, locked to thread"))
+    ):
         project = tmp_path / f"checkout-{index}"
         project.mkdir()
         (project / ".git").mkdir()
         script = project / "failure_output.py"
         output = (
             "panic: item unavailable\n\n"
-            f"goroutine {goroutine} [running]:\n"
+            f"goroutine {goroutine} [{state}]:\n"
             f"main.load(0xc0000{index}123)\n"
             f"\t{project / 'cart.go'}:{12 + index} +0x4a\n"
         )

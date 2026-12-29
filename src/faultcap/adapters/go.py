@@ -10,7 +10,7 @@ from faultcap.schema import Runtime
 
 _MANIFESTS = ("go.mod", "go.sum")
 _PANIC = re.compile(r"^[\t ]*panic: (.*)$")
-_GOROUTINE = re.compile(r"^goroutine \d+ \[running\]:$")
+_GOROUTINE = re.compile(r"^goroutine \d+ \[running(?:, locked to thread)?\]:$")
 _CALL = re.compile(r"^(\S+)\([^\n]*\)$")
 _FRAME = re.compile(r"^\s+(.+?\.go):\d+(?: \+0x[\da-f]+)?$", re.I)
 _FAIL = re.compile(r"^\s*--- FAIL: (.+?) \(\d+(?:\.\d+)?s\)$")
@@ -119,6 +119,8 @@ def _tests(text: str) -> ParsedFailure | None:
             active = None
     if not names:
         return None
+    # Parallel tests can report failures in a different order on each run.
+    names.sort()
     message = list(names)
     locations = list(names)
     for name in names:

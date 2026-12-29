@@ -62,6 +62,14 @@ def test_go_panic_matches_across_addresses_goroutines_and_line_changes() -> None
     assert compare(expected, moved)[0] == Outcome.SIMILAR
 
 
+def test_go_panic_accepts_running_goroutine_locked_to_thread() -> None:
+    expected = fingerprint("", _PANIC, 2)
+    locked = fingerprint("", _PANIC.replace("[running]", "[running, locked to thread]"), 2)
+    assert locked.kind == "go"
+    assert locked.location == expected.location
+    assert compare(expected, locked)[0] == Outcome.REPRODUCED
+
+
 def test_go_test_failures_preserve_subtest_names_and_diagnostic_values() -> None:
     expected = fingerprint(_TEST, "", 1)
     other = _TEST.replace("0.01s", "0.10s").replace("0.013s", "0.12s").replace(":19:", ":31:")
@@ -114,6 +122,46 @@ def test_verbose_go_failures_keep_only_failed_diagnostics() -> None:
         )[0]
         == Outcome.REPRODUCED
     )
+
+
+def test_parallel_go_failures_are_stable_across_completion_orders() -> None:
+    start = """\
+=== RUN   TestCart
+=== RUN   TestCart/empty
+=== PAUSE TestCart/empty
+=== RUN   TestCart/full
+=== PAUSE TestCart/full
+=== CONT  TestCart/empty
+=== CONT  TestCart/full
+=== NAME  TestCart/empty
+    cart_test.go:19: got 4, want 3
+        additional empty comparison
+=== NAME  TestCart/full
+    stock_test.go:28: got 6, want 5
+"""
+    summary = "--- FAIL: TestCart (0.00s)\n"
+    empty = "    --- FAIL: TestCart/empty (0.00s)\n"
+    full = "    --- FAIL: TestCart/full (0.00s)\n"
+    finish = "FAIL\nFAIL    example.com/cart    0.003s\n"
+    first = start + summary + empty + full + finish
+    second = start + summary + full + empty + finish
+    expected = fingerprint(first, "", 1)
+    actual = fingerprint(second, "", 1)
+    assert expected.kind == "go"
+    assert expected.location == [
+        "TestCart",
+        "TestCart/empty",
+        "TestCart/full",
+        "cart_test.go",
+        "stock_test.go",
+    ]
+    assert "got 4, want 3\nadditional empty comparison\nstock_test.go: got 6, want 5" in (
+        expected.message
+    )
+    assert expected.digest == actual.digest
+    assert compare(expected, actual)[0] == Outcome.REPRODUCED
+    changed = fingerprint(second.replace("got 6", "got 7"), "", 1)
+    assert compare(expected, changed)[0] == Outcome.SIMILAR
 
 
 def test_go_collect_uses_local_version_and_manifest_names_only(
