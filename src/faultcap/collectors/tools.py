@@ -41,6 +41,7 @@ def query(
     *,
     cwd: Path | None = None,
     environment: Mapping[str, str] | None = None,
+    stderr: bool = False,
 ) -> str | None:
     """Run a read-only tool query and return its output, or None on any failure."""
     try:
@@ -57,4 +58,5 @@ def query(
         return None
     if completed.returncode != 0:
         return None
-    return completed.stdout.decode("utf-8", "replace").strip()
+    output = completed.stderr if stderr else completed.stdout
+    return output.decode("utf-8", "replace").strip()
