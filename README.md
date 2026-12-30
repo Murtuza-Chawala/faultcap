@@ -48,13 +48,13 @@ and the exit code all match. Anything less is reported as similar, different or 
 
 ## Install
 
-You need Python 3.11 or newer. Faultcap is not on PyPI yet, so install it from the release:
+You need Python 3.11 or newer.
 
 ```console
-pipx install https://github.com/wolf32b/faultcap/releases/download/v0.1.1/faultcap-0.1.1-py3-none-any.whl
+pipx install faultcap
 ```
 
-`uv tool install` and `pip install` accept the same address. Then check the installation:
+`uv tool install faultcap` and `pip install faultcap` work too. Then check the installation:
 
 ```console
 faultcap doctor
@@ -115,6 +115,7 @@ Nothing in them runs unless you confirm the exact command. See the [threat model
 | Node.js | Runtime, installed versions of declared packages, lock files, error stacks |
 | Rust | `rustc` version when available, Cargo and toolchain files, panics and compiler errors with codes |
 | Go | `go` version when available, module files, panics and failed test diagnostics |
+| Java and Kotlin | Java runtime version, Maven and Gradle manifests, JVM stack traces and nested causes |
 | Git | Commit, branch and number of changed files. Off by default |
 | Docker | Client version and whether the command ran in a container. Docker is optional |
 | Anything else | The command, its output, the system, and the last lines of the error |
@@ -143,7 +144,7 @@ concentrates on explaining why a failure does or does not carry over.
 
 ## Roadmap
 
-Next: publish to PyPI, and recognise failures from more ecosystems (Java). The
+Next: recognise failures from more ecosystems. The
 [issue tracker](https://github.com/wolf32b/faultcap/issues) has the
 details, and [PROJECT_STATUS.md](PROJECT_STATUS.md) lists what is done and what is missing.
 
@@ -157,8 +158,8 @@ explains the setup, which takes about five minutes. Please report missed secrets
 
 Faultcap was founded and created by **Kareem** ([@wolf32b](https://github.com/wolf32b)), who conceived
 the original idea, sets the product direction, makes the key architecture decisions and leads
-development. Versions 0.1.0 and 0.1.1 were written with Claude Code, an AI coding assistant, from Kareem's
-specification.
+development. Versions 0.1.0 to 0.1.2 were written with Claude Code, an AI coding assistant, from Kareem's
+specification, apart from the contributions of others.
 [AUTHORS.md](AUTHORS.md) has the details and credits.
 
 ## License

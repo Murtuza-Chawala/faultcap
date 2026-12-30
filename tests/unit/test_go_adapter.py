@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+import sys
 from pathlib import Path
 from unittest.mock import Mock
 
@@ -162,6 +164,47 @@ def test_parallel_go_failures_are_stable_across_completion_orders() -> None:
     assert compare(expected, actual)[0] == Outcome.REPRODUCED
     changed = fingerprint(second.replace("got 6", "got 7"), "", 1)
     assert compare(expected, changed)[0] == Outcome.SIMILAR
+
+
+def test_go_parser_handles_long_whitespace_without_quadratic_backtracking() -> None:
+    # Use a process timeout so a regression cannot hang the suite. The 250 KB
+    # line is within the default retained output limit.
+    subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "from faultcap.adapters.go import GoAdapter; "
+                "parser = GoAdapter(); "
+                "spaces = ' ' * 250_000; "
+                "test = parser.parse_failure('--- FAIL: TestA (0.00s)\\n' + spaces, ''); "
+                "assert test is not None and test.message == 'TestA'; "
+                "assert parser.parse_failure('', "
+                "'panic: failure\\ngoroutine 1 [running]:\\nmain.main()\\n' + spaces) is None"
+            ),
+        ],
+        check=True,
+        timeout=10,
+    )
+
+
+def test_same_name_failures_across_packages_do_not_duplicate_diagnostics() -> None:
+    output = """\
+=== RUN   TestA
+    a_test.go:10: first package
+--- FAIL: TestA (0.00s)
+FAIL
+FAIL    example.com/a    0.003s
+=== RUN   TestA
+    b_test.go:20: second package
+--- FAIL: TestA (0.00s)
+FAIL
+FAIL    example.com/b    0.003s
+"""
+    result = GoAdapter().parse_failure(output, "")
+    assert result is not None
+    assert result.message == "TestA\nTestA\na_test.go: first package\nb_test.go: second package"
+    assert result.location == ["TestA", "TestA", "a_test.go", "b_test.go"]
 
 
 def test_go_collect_uses_local_version_and_manifest_names_only(

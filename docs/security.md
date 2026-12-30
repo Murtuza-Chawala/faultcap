@@ -19,8 +19,9 @@ A `.fcap` file is untrusted input. `inspect`, `verify`, `diff` and `export` neve
 | Slow or huge values | Text lengths, list lengths and numbers are limited by the schema |
 
 `verify` looks up program names from the report on your `PATH`. It starts only known tools
-(`python`, `node`, `npm`, `docker`, `rustc`, `go`) found there, and only to ask for their version.
-It never starts a path given by the report.
+(`python`, `node`, `npm`, `docker`, `rustc`, `go`, `java`) found there, and only to ask for their version.
+It never starts a path given by the report. For the Java version probe, Faultcap blanks
+`JAVA_TOOL_OPTIONS`, `_JAVA_OPTIONS` and `JDK_JAVA_OPTIONS` to avoid loading extra JVM options or agents.
 
 Faultcap skips `rustc --version` if the working directory or any parent contains
 `rust-toolchain.toml` or `rust-toolchain`, or if it cannot check. These files can tell rustup to run

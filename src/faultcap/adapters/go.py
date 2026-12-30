@@ -12,10 +12,10 @@ _MANIFESTS = ("go.mod", "go.sum")
 _PANIC = re.compile(r"^[\t ]*panic: (.*)$")
 _GOROUTINE = re.compile(r"^goroutine \d+ \[running(?:, locked to thread)?\]:$")
 _CALL = re.compile(r"^(\S+)\([^\n]*\)$")
-_FRAME = re.compile(r"^\s+(.+?\.go):\d+(?: \+0x[\da-f]+)?$", re.I)
+_FRAME = re.compile(r"^\s+(\S.*?\.go):\d+(?: \+0x[\da-f]+)?$", re.I)
 _FAIL = re.compile(r"^\s*--- FAIL: (.+?) \(\d+(?:\.\d+)?s\)$")
 _TEST_EVENT = re.compile(r"^=== (RUN|NAME|CONT|PAUSE)\s+(.+)$")
-_TEST_DIAGNOSTIC = re.compile(r"^\s+(.+?\.go):\d+:\s*(.*)$")
+_TEST_DIAGNOSTIC = re.compile(r"^\s+(\S.*?\.go):\d+:\s*(.*)$")
 
 
 class GoAdapter:
@@ -123,7 +123,7 @@ def _tests(text: str) -> ParsedFailure | None:
     names.sort()
     message = list(names)
     locations = list(names)
-    for name in names:
+    for name in dict.fromkeys(names):
         for path, detail in logs.get(name, ()):
             message.append(detail)
             if path is not None:

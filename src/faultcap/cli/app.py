@@ -2,24 +2,22 @@
 
 from __future__ import annotations
 
-import contextlib
 import dataclasses
-import errno
-import io
 import json
-import os
 import platform
 import sys
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, BinaryIO, NoReturn
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 
 from faultcap import __version__
+from faultcap.cli.entrypoint import main as main
+from faultcap.cli.run import _binary, execute_run
 from faultcap.config import CONFIG_NAME, TEMPLATE
-from faultcap.core.runner import OutputBuffer, decode, run_command
+from faultcap.core.runner import OutputBuffer, decode
 from faultcap.core.session import Session
 from faultcap.errors import FaultcapError
 
@@ -64,10 +62,6 @@ TimeoutOption = Annotated[
 class ExportFormat(StrEnum):
     MARKDOWN = "markdown"
     JSON = "json"
-
-
-def _binary(stream: object) -> BinaryIO | None:
-    return getattr(stream, "buffer", None)
 
 
 def _default_name() -> Path:
@@ -125,31 +119,18 @@ def run(
 
     Exits with the command's own exit code, so it can wrap a step in a script or in CI.
     """
-    session = Session.open()
-    if output and output.exists() and not force:
-        # Find out before a long command, not after it.
-        raise FaultcapError(f"{output} already exists.", hint="Use --force to replace it.")
-    result = run_command(
-        command,
-        cwd=Path.cwd(),
-        limit=session.config.collect.max_output_kb * 1024,
-        timeout=timeout,
-        echo_stdout=_binary(sys.stdout),
-        echo_stderr=_binary(sys.stderr),
+    raise typer.Exit(
+        execute_run(
+            command,
+            output=output,
+            force=force,
+            note=note,
+            git=git,
+            preview=preview,
+            always=always,
+            timeout=timeout,
+        )
     )
-    if not result.failed and not always:
-        typer.secho("faultcap: the command succeeded, so no report was written", err=True, dim=True)
-        raise typer.Exit(0)
-    from faultcap.core.capture import build_capsule
-
-    try:
-        capsule = build_capsule(session, result=result, note=note, include_git=git)
-        _save(session, capsule, output, force=force, preview=preview)
-    except FaultcapError as problem:
-        # The command's result matters more to a calling script than ours.
-        _error(problem)
-        raise typer.Exit(result.shell_exit_code or problem.exit_code) from problem
-    raise typer.Exit(result.shell_exit_code)
 
 
 @app.command()
@@ -517,33 +498,3 @@ def _root(
     ] = False,
 ) -> None:
     """Turn a failing command into a portable, privacy-safe report."""
-
-
-def _error(problem: FaultcapError) -> None:
-    from faultcap.cli import render
-
-    render.error(problem)
-
-
-def main() -> NoReturn:
-    for stream in (sys.stdout, sys.stderr):
-        # A legacy console code page must not turn output into a crash.
-        if isinstance(stream, io.TextIOWrapper):
-            with contextlib.suppress(ValueError, OSError):
-                stream.reconfigure(errors="replace")
-    try:
-        app()
-    except FaultcapError as problem:
-        _error(problem)
-        sys.exit(problem.exit_code)
-    except KeyboardInterrupt:
-        sys.exit(130)
-    except OSError as problem:
-        # The reader of a pipe went away, as in "faultcap inspect x | head".
-        # Windows reports that as an invalid argument.
-        if problem.errno not in (errno.EPIPE, errno.EINVAL):
-            raise
-        with contextlib.suppress(OSError):
-            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-        sys.exit(1)
-    sys.exit(0)

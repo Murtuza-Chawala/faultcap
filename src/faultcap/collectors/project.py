@@ -20,6 +20,10 @@ _MARKERS = (
     "setup.py",
     "requirements.txt",
     "go.mod",
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
+    "gradle.lockfile",
 )
 _MAX_MANIFEST_BYTES = 50_000_000
 
